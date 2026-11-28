@@ -368,6 +368,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 </div>
 <div class="card">
 <div class="ch"><div class="ci" style="background:#FFF3E0"><svg viewBox="0 0 16 16" fill="none" stroke="#7A4F00" stroke-width="1.5"><path d="M2 4h12M2 8h12M2 12h8"/></svg></div><div><div class="ct">Clientes</div><div class="cs">Pedidos totales, historial y contacto</div></div></div>
+<div class="f" style="margin-bottom:10px"><input type="search" placeholder="🔍 Buscar cliente" oninput="buscarCliente(this.value)"></div>
 <div id="clientlist"><div class="empty">Sin clientes aun</div></div>
 </div>
 </div>
@@ -419,7 +420,7 @@ Movim.
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getFirestore, collection, doc, setDoc, getDoc, onSnapshot, addDoc, query, orderBy, updateDoc, deleteDoc, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, getDoc, onSnapshot, addDoc, query, orderBy, updateDoc, deleteDoc, serverTimestamp, writeBatch, increment } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyC0yrI1SUgWxIJ3ScuuCGDvggEiett_Iog",
@@ -433,7 +434,11 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-const db = getFirestore(app);
+// Cache local en el celular: la app abre al instante con los datos guardados
+// y despues solo baja lo que cambio (en vez de bajar todo el historial cada vez).
+let db;
+try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+catch(e) { db = getFirestore(app); }
 
 // ============================================================
 // ESTADO
@@ -505,7 +510,7 @@ document.getElementById('toast-undo').onclick = async () => {
   const fn = toastUndo; toastUndo = null;
   document.getElementById('toast').classList.remove('on');
   if (!fn) return;
-  try { await fn(); setSyncDot(true); toast('Listo, deshecho.'); }
+  try { bg(fn()); toast('Listo, deshecho.'); }
   catch(e) { errorMsg(e); }
 };
 
@@ -518,17 +523,41 @@ function errorMsg(e, warnEl) {
   else toast(txt);
 }
 
-// ---------- Ajuste de stock atómico ----------
-// cambios: [{cat, vari, loc, delta}]. Lee el stock real del servidor, valida que
-// nada quede negativo y escribe todo junto (o nada). Usar SIEMPRE dentro de runTransaction.
-async function txStock(tx, cambios) {
-  const refs = cambios.map(c => doc(db,'stock',stockKey(c.cat,c.vari,c.loc)));
-  const actuales = [];
-  for (const r of refs) { const s = await tx.get(r); actuales.push(s.exists() ? (s.data().qty||0) : 0); }
-  cambios.forEach((c,i) => {
-    if (actuales[i] + c.delta < 0) throw new Error('STOCK_INSUFICIENTE:'+prodLabel(c.cat,c.vari)+' en '+c.loc+' (hay '+actuales[i]+')');
+// ---------- Escrituras rapidas ----------
+// La app ya NO espera la respuesta del servidor para mostrar el cambio: Firestore lo
+// aplica al instante en el celular y lo sincroniza por detras (funciona aun con mala
+// señal o sin internet). Si el servidor rechaza algo, aparece el aviso de error.
+function bg(promesa) {
+  if (promesa && promesa.then) promesa.then(() => setSyncDot(true)).catch(e => errorMsg(e));
+}
+// Valida contra el stock que ya tiene la app (se actualiza en tiempo real).
+function chequearStock(cambios) {
+  for (const c of cambios) {
+    const actual = getStock(c.cat, c.vari, c.loc);
+    if (actual + c.delta < 0) throw new Error('STOCK_INSUFICIENTE:'+prodLabel(c.cat,c.vari)+' en '+c.loc+' (hay '+actual+')');
+  }
+}
+// Suma/resta stock dentro de un lote. increment() es atomico en el servidor:
+// si vos y Santiago cargan algo al mismo tiempo, no se pisan.
+function batchStock(b, cambios) {
+  for (const c of cambios) if (c.delta) b.set(doc(db,'stock',stockKey(c.cat,c.vari,c.loc)), { cat:c.cat, vari:c.vari, loc:c.loc, qty: increment(c.delta) }, { merge: true });
+}
+
+// ---------- Dibujado eficiente ----------
+// Solo se dibuja la pestaña que estas mirando; el resto se marca "pendiente" y se
+// dibuja cuando entras. Ademas varios cambios seguidos se juntan en un solo dibujado.
+const RENDER = {};
+const sucio = new Set();
+let rafPend = false;
+function seccionActiva(sec) { return document.getElementById('sec-'+sec).classList.contains('on'); }
+function marcar(...secs) {
+  secs.forEach(s => sucio.add(s));
+  if (rafPend) return;
+  rafPend = true;
+  requestAnimationFrame(() => {
+    rafPend = false;
+    for (const s of [...sucio]) if (seccionActiva(s)) { sucio.delete(s); RENDER[s](); }
   });
-  return () => cambios.forEach((c,i) => tx.set(refs[i], { cat:c.cat, vari:c.vari, loc:c.loc, qty: actuales[i]+c.delta }));
 }
 
 // ============================================================
@@ -539,9 +568,7 @@ window.show = function(sec, btnId) {
   document.querySelectorAll('.nb').forEach(b => b.classList.remove('on'));
   document.getElementById('sec-'+sec).classList.add('on');
   document.getElementById(btnId).classList.add('on');
-  if (sec==='ganancias') renderGan();
-  if (sec==='movimientos') renderMov();
-  if (sec==='clientes') renderClientes();
+  if (sec==='ganancias' || sucio.has(sec)) { sucio.delete(sec); RENDER[sec](); }
   window.scrollTo(0,0);
 };
 
@@ -599,12 +626,10 @@ window.addStock = async function() {
   if (qty <= 0) return;
   const movRef = doc(collection(db,'movimientos'));
   try {
-    await runTransaction(db, async tx => {
-      const aplicar = await txStock(tx, [{cat,vari,loc,delta:qty}]);
-      aplicar();
-      tx.set(movRef, { fecha: hoy(), producto: prodLabel(cat,vari), cat, vari, cantidad: qty, ubicacion: loc, tipo: 'Ingreso', costo, mes, ts: serverTimestamp() });
-    });
-    setSyncDot(true);
+    const b = writeBatch(db);
+    batchStock(b, [{cat,vari,loc,delta:qty}]);
+    b.set(movRef, { fecha: hoy(), producto: prodLabel(cat,vari), cat, vari, cantidad: qty, ubicacion: loc, tipo: 'Ingreso', costo, mes, ts: serverTimestamp() });
+    bg(b.commit());
     document.getElementById('sq').value = ''; document.getElementById('sc').value = '';
     toast('+'+qty+' '+prodLabel(cat,vari)+' en '+loc, () => revertirMovData(movRef.id, { tipo:'Ingreso', cat, vari, cantidad: qty, ubicacion: loc }));
   } catch(e) { errorMsg(e); }
@@ -620,12 +645,12 @@ window.transferStock = async function() {
   if (from===to) { warn.style.display='block'; warn.textContent='Elegi dos ubicaciones distintas.'; return; }
   const movRef = doc(collection(db,'movimientos'));
   try {
-    await runTransaction(db, async tx => {
-      const aplicar = await txStock(tx, [{cat,vari,loc:from,delta:-qty},{cat,vari,loc:to,delta:qty}]);
-      aplicar();
-      tx.set(movRef, { fecha: hoy(), producto: prodLabel(cat,vari), cat, vari, from, to, cantidad: qty, ubicacion: from+' → '+to, tipo: 'Transferencia', ts: serverTimestamp() });
-    });
-    setSyncDot(true);
+    const cambios = [{cat,vari,loc:from,delta:-qty},{cat,vari,loc:to,delta:qty}];
+    chequearStock(cambios);
+    const b = writeBatch(db);
+    batchStock(b, cambios);
+    b.set(movRef, { fecha: hoy(), producto: prodLabel(cat,vari), cat, vari, from, to, cantidad: qty, ubicacion: from+' → '+to, tipo: 'Transferencia', ts: serverTimestamp() });
+    bg(b.commit());
     document.getElementById('t-qty').value = '';
     toast(qty+' '+prodLabel(cat,vari)+': '+from+' → '+to, () => revertirMovData(movRef.id, { tipo:'Transferencia', cat, vari, from, to, cantidad: qty }));
   } catch(e) { errorMsg(e, warn); }
@@ -737,13 +762,13 @@ window.addPed = async function() {
   ITEMS.forEach(it => data[it.p] = precios[it.p]||0);
   const pedRef = doc(collection(db,'pedidos')), movRef = doc(collection(db,'movimientos'));
   try {
-    await runTransaction(db, async tx => {
-      const aplicar = await txStock(tx, ITEMS.filter(it=>q[it.q]>0).map(it => ({ cat:it.cat, vari:it.vari, loc, delta: -q[it.q] })));
-      aplicar();
-      tx.set(pedRef, data);
-      tx.set(movRef, { fecha: fec, producto: 'Pedido', cantidad: cantTotal, ubicacion: loc, tipo: 'Venta', cliente: nom, total: tot, pedidoId: pedRef.id, ts: serverTimestamp() });
-    });
-    setSyncDot(true);
+    const cambios = ITEMS.filter(it=>q[it.q]>0).map(it => ({ cat:it.cat, vari:it.vari, loc, delta: -q[it.q] }));
+    chequearStock(cambios);
+    const b = writeBatch(db);
+    batchStock(b, cambios);
+    b.set(pedRef, data);
+    b.set(movRef, { fecha: fec, producto: 'Pedido', cantidad: cantTotal, ubicacion: loc, tipo: 'Venta', cliente: nom, total: tot, pedidoId: pedRef.id, ts: serverTimestamp() });
+    bg(b.commit());
     document.getElementById('pnom').value = '';
     ITEMS.forEach(it => document.getElementById('p'+it.q).value = 0);
     we.style.display = 'none'; calcPed();
@@ -758,31 +783,31 @@ window.anularPedido = async function(id, sinConfirmar) {
   if (!sinConfirmar && !confirm('¿Anular el pedido de '+p.nom+' ('+fmt(p.tot)+')?\nSe devuelve el stock a '+p.loc+'.')) return;
   const movs = movimientos.filter(m => m.pedidoId===id);
   try {
-    await runTransaction(db, async tx => {
-      const aplicar = await txStock(tx, ITEMS.filter(it=>(p[it.q]||0)>0).map(it => ({ cat:it.cat, vari:it.vari, loc:p.loc, delta: p[it.q] })));
-      aplicar();
-      tx.delete(doc(db,'pedidos',id));
-      movs.forEach(m => tx.delete(doc(db,'movimientos',m.id)));
-    });
-    setSyncDot(true);
-    if (!sinConfirmar) toast('Pedido de '+p.nom+' anulado, stock devuelto', () => restaurarPedido(p, movs));
+    const b = writeBatch(db);
+    batchStock(b, ITEMS.filter(it=>(p[it.q]||0)>0).map(it => ({ cat:it.cat, vari:it.vari, loc:p.loc, delta: p[it.q] })));
+    b.delete(doc(db,'pedidos',id));
+    movs.forEach(m => b.delete(doc(db,'movimientos',m.id)));
+    const envio = b.commit();
+    if (sinConfirmar) return envio;
+    bg(envio); toast('Pedido de '+p.nom+' anulado, stock devuelto', () => restaurarPedido(p, movs));
   } catch(e) { errorMsg(e); }
 };
 
-async function restaurarPedido(p, movs) {
-  await runTransaction(db, async tx => {
-    const aplicar = await txStock(tx, ITEMS.filter(it=>(p[it.q]||0)>0).map(it => ({ cat:it.cat, vari:it.vari, loc:p.loc, delta: -p[it.q] })));
-    aplicar();
-    tx.set(doc(db,'pedidos',p.id), { ...sinId(p), ts: p.ts || serverTimestamp() });
-    movs.forEach(m => tx.set(doc(db,'movimientos',m.id), { ...sinId(m), ts: m.ts || serverTimestamp() }));
-  });
+function restaurarPedido(p, movs) {
+  const cambios = ITEMS.filter(it=>(p[it.q]||0)>0).map(it => ({ cat:it.cat, vari:it.vari, loc:p.loc, delta: -p[it.q] }));
+  chequearStock(cambios);
+  const b = writeBatch(db);
+  batchStock(b, cambios);
+  b.set(doc(db,'pedidos',p.id), { ...sinId(p), ts: p.ts || serverTimestamp() });
+  movs.forEach(m => b.set(doc(db,'movimientos',m.id), { ...sinId(m), ts: m.ts || serverTimestamp() }));
+  return b.commit();
 }
 
 window.toggleEntrega = async function(id) {
   const p = peds.find(x => x.id===id); if (!p) return;
   const prev = p.est, nuevo = prev==='pend' ? 'done' : 'pend';
   try {
-    await updateDoc(doc(db,'pedidos',id), { est: nuevo }); setSyncDot(true);
+    bg(updateDoc(doc(db,'pedidos',id), { est: nuevo }));
     toast(p.nom+': '+(nuevo==='done'?'entregado':'vuelve a pendiente'), () => updateDoc(doc(db,'pedidos',id), { est: prev }));
   } catch(e) { errorMsg(e); }
 };
@@ -798,13 +823,13 @@ window.registrarPago = async function(id, forma) {
   const prev = p.pago || 'sin_pagar';
   if (prev === forma) { showPagoOpts(id); return; }
   try {
-    await updateDoc(doc(db,'pedidos',id), { pago: forma }); setSyncDot(true);
+    bg(updateDoc(doc(db,'pedidos',id), { pago: forma }));
     toast(p.nom+': '+PAGO_TXT[forma], () => updateDoc(doc(db,'pedidos',id), { pago: prev }));
   } catch(e) { errorMsg(e); }
 };
 
 window.filtrar = function(f, btnId) {
-  pfilt = f; document.querySelectorAll('#sec-pedidos .tb').forEach(b=>b.classList.remove('on')); document.getElementById(btnId).classList.add('on'); renderPeds();
+  pfilt = f; pedLimite = PAG; document.querySelectorAll('#sec-pedidos .tb').forEach(b=>b.classList.remove('on')); document.getElementById(btnId).classList.add('on'); renderPeds();
 };
 
 window.abrirWhatsapp = function(numero, text) {
@@ -829,14 +854,25 @@ window.abrirWhatsappPedido = function(id) {
 };
 
 function findClientePorNombre(nom) {
-  const key = slug(nom);
-  return clientes.find(c => slug(c.nombre) === key);
+  return clientesPorSlug[slug(nom)];
+}
+
+// Se muestran de a PAG pedidos; el resto con "Ver mas" (el historial no se pierde).
+const PAG = 30;
+let pedLimite = PAG, movLimite = 50;
+window.verMasPed = function() { pedLimite += PAG; renderPeds(); };
+window.verMasMov = function() { movLimite += 50; renderMov(); };
+function botonVerMas(resto, fn) {
+  return resto > 0 ? '<button class="sbtn" style="margin-top:10px" onclick="'+fn+'()">Ver más ('+resto+' restantes)</button>' : '';
 }
 
 function renderPeds() {
-  const lista = peds.filter(p => pfilt==='todos' || p.est===pfilt || (pfilt==='sinpago' && (!p.pago || p.pago==='sin_pagar')));
+  const filtrados = peds.filter(p => pfilt==='todos' || p.est===pfilt || (pfilt==='sinpago' && (!p.pago || p.pago==='sin_pagar')));
+  // pendientes siempre arriba, despues el resto (cada grupo del mas nuevo al mas viejo)
+  const todos = filtrados.filter(p => p.est==='pend').concat(filtrados.filter(p => p.est!=='pend'));
   const el = document.getElementById('plist');
-  if (!lista.length) { el.innerHTML='<div class="empty">Sin pedidos aca</div>'; return; }
+  if (!todos.length) { el.innerHTML='<div class="empty">Sin pedidos aca</div>'; return; }
+  const lista = todos.slice(0, pedLimite);
   el.innerHTML = lista.map(p => {
     const parts = ITEMS.filter(it => p[it.q]).map(it => p[it.q]+' '+it.corto).join(', ');
     const combo = p.comboTxt ? '<div class="lis" style="color:#0F6E56">🎁 '+esc(p.comboTxt)+(p.ahorroCombo?' · ahorro '+fmt(p.ahorroCombo):'')+'</div>' : '';
@@ -861,7 +897,7 @@ function renderPeds() {
       + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">'+pagoBadge+'<span style="font-size:16px;font-weight:700">'+fmt(p.tot)+'</span></div>'
       + pagoOpts
       + '<div class="pbot">'+btnEntrega+btnPago+btnWa+btnAnular+'</div></div>';
-  }).join('');
+  }).join('') + botonVerMas(todos.length - lista.length, 'verMasPed');
 }
 
 // ============================================================
@@ -1060,13 +1096,13 @@ window.guardarEvento = async function() {
   try {
     if (evEditId) {
       const id = evEditId, prev = cats.find(c => c.id===id);
-      await updateDoc(doc(db,'catering',id), data);
+      bg(updateDoc(doc(db,'catering',id), data));
       toast('Evento actualizado', prev ? () => setDoc(doc(db,'catering',id), sinId(prev)) : null);
     } else {
-      const ref = await addDoc(collection(db,'catering'), { ...data, ts: serverTimestamp() });
+      const ref = doc(collection(db,'catering'));
+      bg(setDoc(ref, { ...data, ts: serverTimestamp() }));
       toast('Evento "'+data.nom+'" guardado', () => deleteDoc(doc(db,'catering',ref.id)));
     }
-    setSyncDot(true);
     resetFormEvento();
   } catch(e) { errorMsg(e); }
 };
@@ -1100,7 +1136,7 @@ window.setEstadoEv = async function(id, estado) {
   const prev = c.estado || 'realizado';
   if (prev === estado) return;
   try {
-    await updateDoc(doc(db,'catering',id), { estado }); setSyncDot(true);
+    bg(updateDoc(doc(db,'catering',id), { estado }));
     toast((c.nom||'Evento')+': '+ESTADOS[estado], () => updateDoc(doc(db,'catering',id), { estado: prev }));
   } catch(e) { errorMsg(e); }
 };
@@ -1109,7 +1145,7 @@ window.borrarEvento = async function(id) {
   const c = cats.find(x => x.id===id); if (!c) return;
   if (!confirm('¿Eliminar el evento "'+c.nom+'"?')) return;
   try {
-    await deleteDoc(doc(db,'catering',id)); setSyncDot(true);
+    bg(deleteDoc(doc(db,'catering',id)));
     toast('Evento eliminado', () => setDoc(doc(db,'catering',id), sinId(c)));
   } catch(e) { errorMsg(e); }
 };
@@ -1174,7 +1210,7 @@ function renderCats() {
 // MOVIMIENTOS
 // ============================================================
 window.filtrarMov = function(f, btnId) {
-  movFilt = f; document.querySelectorAll('#sec-movimientos .tb').forEach(b=>b.classList.remove('on')); document.getElementById(btnId).classList.add('on'); renderMov();
+  movFilt = f; movLimite = 50; document.querySelectorAll('#sec-movimientos .tb').forEach(b=>b.classList.remove('on')); document.getElementById(btnId).classList.add('on'); renderMov();
 };
 
 // Para movimientos viejos que no guardaban cat/vari, lo deduce del nombre del producto
@@ -1193,12 +1229,21 @@ function cambiosMov(m, signo) { // signo -1 = revertir, +1 = reaplicar
   }
   return null;
 }
-async function revertirMovData(id, m) {
+function revertirMovData(id, m) {
   const cambios = cambiosMov(m, -1); if (!cambios) throw new Error('NO_REVERTIBLE');
-  await runTransaction(db, async tx => {
-    const aplicar = await txStock(tx, cambios); aplicar();
-    tx.delete(doc(db,'movimientos',id));
-  });
+  chequearStock(cambios);
+  const b = writeBatch(db);
+  batchStock(b, cambios);
+  b.delete(doc(db,'movimientos',id));
+  return b.commit();
+}
+function reaplicarMov(id, m) {
+  const cambios = cambiosMov(m, +1);
+  chequearStock(cambios);
+  const b = writeBatch(db);
+  batchStock(b, cambios);
+  b.set(doc(db,'movimientos',id), { ...sinId(m), ts: m.ts || serverTimestamp() });
+  return b.commit();
 }
 window.revertirMov = async function(id) {
   const m = movimientos.find(x => x.id===id); if (!m) return;
@@ -1209,11 +1254,8 @@ window.revertirMov = async function(id) {
   const desc = m.tipo==='Ingreso' ? 'Se restan '+m.cantidad+' '+m.producto+' de '+m.ubicacion+(m.costo?' y se descuenta el costo de ganancias':'')+'.' : 'Se devuelven '+m.cantidad+' '+m.producto+' ('+m.ubicacion+' al revés).';
   if (!confirm('¿Revertir este movimiento?\n'+desc)) return;
   try {
-    await revertirMovData(id, m); setSyncDot(true);
-    toast('Movimiento revertido', () => runTransaction(db, async tx => {
-      const aplicar = await txStock(tx, cambiosMov(m, +1)); aplicar();
-      tx.set(doc(db,'movimientos',id), { ...sinId(m), ts: m.ts || serverTimestamp() });
-    }));
+    bg(revertirMovData(id, m));
+    toast('Movimiento revertido', () => reaplicarMov(id, m));
   } catch(e) {
     if (String(e.message)==='NO_REVERTIBLE') toast('No se pudo identificar el producto de este movimiento.');
     else errorMsg(e);
@@ -1221,7 +1263,8 @@ window.revertirMov = async function(id) {
 };
 
 function renderMov() {
-  const lista = movFilt==='todos' ? movimientos : movimientos.filter(m => m.tipo===movFilt);
+  const todos = movFilt==='todos' ? movimientos : movimientos.filter(m => m.tipo===movFilt);
+  const lista = todos.slice(0, movLimite);
   const el = document.getElementById('movlist');
   if (!lista.length) { el.innerHTML = '<div class="empty">Sin movimientos aun</div>'; return; }
   const cmap = { Ingreso:'ptl', Venta:'prd', Transferencia:'ppu' };
@@ -1233,7 +1276,7 @@ function renderMov() {
       + '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span class="pl '+(cmap[m.tipo]||'pgr')+'">'+esc(m.tipo)+'</span>'
       + (puede ? '<button class="gbtn" style="padding:5px 10px;font-size:11px" onclick="revertirMov(\''+m.id+'\')">↺ Revertir</button>' : '')
       + '</div></div></div>';
-  }).join('');
+  }).join('') + botonVerMas(todos.length - lista.length, 'verMasMov');
 }
 
 // ============================================================
@@ -1246,8 +1289,7 @@ window.addCliente = async function() {
   const key = slug(nom);
   const prev = clientes.find(c => c.id===key);
   try {
-    await setDoc(doc(db,'clientes',key), { nombre: nom, whatsapp: wa, ts: serverTimestamp() }, { merge: true });
-    setSyncDot(true);
+    bg(setDoc(doc(db,'clientes',key), { nombre: nom, whatsapp: wa, ts: serverTimestamp() }, { merge: true }));
     document.getElementById('clnom').value=''; document.getElementById('clwa').value='';
     toast(prev ? 'Cliente '+nom+' actualizado' : 'Cliente '+nom+' guardado', () => prev ? setDoc(doc(db,'clientes',key), sinId(prev)) : deleteDoc(doc(db,'clientes',key)));
   } catch(e) { errorMsg(e); }
@@ -1257,33 +1299,45 @@ window.borrarCliente = async function(id) {
   const c = clientes.find(x => x.id===id); if (!c) return;
   if (!confirm('¿Eliminar a '+c.nombre+' de clientes?\n(Sus pedidos no se borran)')) return;
   try {
-    await deleteDoc(doc(db,'clientes',id)); setSyncDot(true);
+    bg(deleteDoc(doc(db,'clientes',id)));
     toast('Cliente eliminado', () => setDoc(doc(db,'clientes',id), sinId(c)));
   } catch(e) { errorMsg(e); }
 };
 
+// Indice pedidos-por-cliente: se arma una sola vez cada vez que cambian los pedidos
+// (antes se recorria toda la lista de pedidos por cada cliente).
+let pedsPorCliente = {}, clientesPorSlug = {};
+function indexarPedidos() {
+  pedsPorCliente = {};
+  for (const p of peds) { const k = slug(p.nom); (pedsPorCliente[k] || (pedsPorCliente[k] = [])).push(p); }
+}
 function clienteStats(nombre) {
-  const key = slug(nombre);
-  const pedidosCliente = peds.filter(p => slug(p.nom) === key);
-  const total = pedidosCliente.filter(p=>p.est==='done').reduce((a,p)=>a+p.tot,0);
+  const pedidosCliente = pedsPorCliente[slug(nombre)] || [];
+  const total = pedidosCliente.reduce((a,p)=>a+(p.est==='done'?p.tot:0),0);
   return { pedidos: pedidosCliente, count: pedidosCliente.length, total };
 }
-
+let clBusca = '';
+window.buscarCliente = function(v) { clBusca = slug(v); renderClientes(); };
+window.verHistCliente = function(id) {
+  const el = document.getElementById('hist-'+id);
+  if (el.innerHTML) { el.innerHTML = ''; return; }
+  const c = clientes.find(x => x.id===id); if (!c) return;
+  const ps = clienteStats(c.nombre).pedidos.slice(0,10);
+  el.innerHTML = ps.length
+    ? ps.map(p=>'<div class="mov-item"><div class="mov-top"><div><div class="mov-title">'+esc(fechaLinda(p.fec))+' · '+esc(p.loc)+'</div><div class="mov-sub">'+(p.est==='done'?'Entregado':'Pendiente')+'</div></div><span class="pl '+(p.est==='done'?'ptl':'pam')+'">'+fmt(p.tot)+'</span></div></div>').join('')
+    : '<div class="empty" style="padding:1rem 0">Sin pedidos aun</div>';
+};
 function renderClientes() {
   const el = document.getElementById('clientlist');
-  document.getElementById('clientes-dl').innerHTML = clientes.map(c=>'<option value="'+esc(c.nombre)+'">').join('');
-  if (!clientes.length) { el.innerHTML = '<div class="empty">Sin clientes aun</div>'; return; }
-  el.innerHTML = clientes.map(c => {
+  const lista = clBusca ? clientes.filter(c => slug(c.nombre).includes(clBusca)) : clientes;
+  if (!lista.length) { el.innerHTML = '<div class="empty">'+(clientes.length?'Sin resultados':'Sin clientes aun')+'</div>'; return; }
+  el.innerHTML = lista.map(c => {
     const stats = clienteStats(c.nombre);
-    const historyHtml = stats.pedidos.length
-      ? stats.pedidos.slice(0,10).map(p=>'<div class="mov-item"><div class="mov-top"><div><div class="mov-title">'+esc(fechaLinda(p.fec))+' · '+esc(p.loc)+'</div><div class="mov-sub">'+(p.est==='done'?'Entregado':'Pendiente')+'</div></div><span class="pl '+(p.est==='done'?'ptl':'pam')+'">'+fmt(p.tot)+'</span></div></div>').join('')
-      : '<div class="empty" style="padding:1rem 0">Sin pedidos aun</div>';
-    const waBtn = c.whatsapp ? '<button class="wabtn" onclick="abrirWhatsapp(\''+esc(c.whatsapp)+'\')">📲 Abrir WhatsApp</button>' : '<span style="font-size:11px;color:#bbb">Sin WhatsApp cargado</span>';
+    const waBtn = c.whatsapp ? '<button class="wabtn" onclick="abrirWhatsapp(\''+esc(c.whatsapp)+'\')">📲 WhatsApp</button>' : '<span style="font-size:11px;color:#bbb">Sin WhatsApp</span>';
     return '<div class="pi" style="border-left:4px solid #0F6E56;margin-bottom:10px">'
       + '<div class="ptop"><div><div class="lim">'+esc(c.nombre)+'</div><div class="lis">'+stats.count+' pedido(s) · '+fmt(stats.total)+' entregado</div></div></div>'
-      + '<div class="pbot">'+waBtn+'<button class="rbtn" onclick="borrarCliente(\''+esc(c.id)+'\')">✕</button></div>'
-      + '<div class="hist-summary">Historial de pedidos</div>'
-      + historyHtml
+      + '<div class="pbot">'+waBtn+(stats.count?'<button class="gbtn" onclick="verHistCliente(\''+esc(c.id)+'\')">Historial</button>':'')+'<button class="rbtn" onclick="borrarCliente(\''+esc(c.id)+'\')">✕</button></div>'
+      + '<div id="hist-'+esc(c.id)+'"></div>'
       + '</div>';
   }).join('');
 }
@@ -1291,11 +1345,29 @@ function renderClientes() {
 // ============================================================
 // SINCRONIZACION
 // ============================================================
-onSnapshot(collection(db,'stock'), snap => { stockData = {}; snap.forEach(d => { stockData[d.id] = d.data().qty||0; }); renderStockDisplay(); calcPed(); setSyncDot(true); }, () => setSyncDot(false));
-onSnapshot(query(collection(db,'pedidos'),orderBy('ts','desc')), snap => { peds = snap.docs.map(d=>({id:d.id,...d.data()})); renderPeds(); renderClientes(); if (document.getElementById('sec-ganancias').classList.contains('on')) renderGan(); setSyncDot(true); }, () => setSyncDot(false));
-onSnapshot(query(collection(db,'catering'),orderBy('ts','desc')), snap => { cats = snap.docs.map(d=>({id:d.id,...d.data()})); renderCats(); if (document.getElementById('sec-ganancias').classList.contains('on')) renderGan(); setSyncDot(true); }, () => setSyncDot(false));
-onSnapshot(query(collection(db,'movimientos'),orderBy('ts','desc')), snap => { movimientos = snap.docs.map(d=>({id:d.id,...d.data()})); renderMov(); setSyncDot(true); }, () => setSyncDot(false));
-onSnapshot(collection(db,'clientes'), snap => { clientes = snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.nombre||'').localeCompare(b.nombre||'')); renderClientes(); setSyncDot(true); }, () => setSyncDot(false));
+Object.assign(RENDER, { stock: () => { renderStockDisplay(); calcPed(); }, pedidos: renderPeds, clientes: renderClientes, ganancias: renderGan, catering: renderCats, movimientos: renderMov });
+const errSync = () => setSyncDot(false);
+onSnapshot(collection(db,'stock'), snap => {
+  stockData = {}; snap.forEach(d => { stockData[d.id] = d.data().qty||0; });
+  // los avisos de stock del formulario de pedidos se actualizan siempre (son baratos)
+  updHints(); calcPed(); marcar('stock'); setSyncDot(true);
+}, errSync);
+onSnapshot(query(collection(db,'pedidos'),orderBy('ts','desc')), snap => {
+  peds = snap.docs.map(d=>({id:d.id,...d.data()})); indexarPedidos();
+  marcar('pedidos','clientes','ganancias'); setSyncDot(true);
+}, errSync);
+onSnapshot(query(collection(db,'catering'),orderBy('ts','desc')), snap => {
+  cats = snap.docs.map(d=>({id:d.id,...d.data()})); marcar('catering','ganancias'); setSyncDot(true);
+}, errSync);
+onSnapshot(query(collection(db,'movimientos'),orderBy('ts','desc')), snap => {
+  movimientos = snap.docs.map(d=>({id:d.id,...d.data()})); marcar('movimientos','ganancias'); setSyncDot(true);
+}, errSync);
+onSnapshot(collection(db,'clientes'), snap => {
+  clientes = snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.nombre||'').localeCompare(b.nombre||''));
+  clientesPorSlug = {}; clientes.forEach(c => clientesPorSlug[slug(c.nombre)] = c);
+  document.getElementById('clientes-dl').innerHTML = clientes.map(c=>'<option value="'+esc(c.nombre)+'">').join('');
+  marcar('clientes'); setSyncDot(true);
+}, errSync);
 
 getDoc(doc(db,'config','precios')).then(d => {
   if (d.exists()) { precios = { ...PRECIO_DEF, ...d.data() }; Object.keys(PRECIO_DEF).forEach(k => document.getElementById(k).value = precios[k]); }
