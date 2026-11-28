@@ -141,7 +141,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .toggle-h{cursor:pointer;user-select:none}
 .toggle-h .arrow{margin-left:auto;color:#bbb;font-size:12px}
 .toast{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));background:#1a1a1a;color:#fff;border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:10px;font-size:13px;z-index:200;box-shadow:0 6px 20px rgba(0,0,0,.25);transform:translateY(150%);opacity:0;transition:all .25s}
-.toast.on{transform:translateY(0);opacity:1}
+.toast{pointer-events:none;visibility:hidden}
+.toast.on{transform:translateY(0);opacity:1;pointer-events:auto;visibility:visible}
+button,.nb,input,select{touch-action:manipulation}
 .toast span{flex:1;line-height:1.4}
 .toast button{background:none;border:none;color:#FFB59A;font-weight:700;font-size:13px;cursor:pointer;padding:4px 6px;white-space:nowrap}
 </style>
