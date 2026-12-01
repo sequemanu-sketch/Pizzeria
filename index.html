@@ -40,6 +40,11 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .abtn:active{background:#B94820}
 .abtn.purp{background:#534AB7}
 .abtn.teal{background:#0F6E56}
+.abtn.navy{background:#1F3A5F}
+.abtn.navy:active{background:#152a45}
+.pi.may{border-left:4px solid #1F3A5F}
+.stock-qty{font-size:22px;font-weight:700;color:#1a1a1a}
+.stock-qty.lo{color:#E24B4A}
 .abtn.ghost{background:#fff;color:#888;border:1.5px solid #e8e2db;margin-top:8px}
 .abtn.wa{background:#25D366;margin-top:8px}
 .sbtn{width:100%;padding:10px;border-radius:10px;border:1.5px dashed #d8d0c6;background:#fff;font-size:13px;font-weight:600;cursor:pointer;color:#888;margin-top:6px}
@@ -160,15 +165,8 @@ button,.nb,input,select{touch-action:manipulation}
 <div id="sec-stock" class="sec on">
 <div id="stock-display"><div class="loading">Cargando stock...</div></div>
 <div class="card">
-<div class="ch"><div class="ci" style="background:#FAECE7"><svg viewBox="0 0 16 16" fill="none" stroke="#993C1D" stroke-width="1.5"><path d="M8 2v12M2 8h12"/></svg></div><div><div class="ct">Precios por producto</div><div class="cs">Afecta calculos futuros</div></div></div>
-<div class="pline"><span>Pizza Jamon ($)</span><input type="number" id="pj" value="3500" oninput="savePrecios()"></div>
-<div class="pline"><span>Pizza Cebolla ($)</span><input type="number" id="pc" value="3200" oninput="savePrecios()"></div>
-<div class="pline"><span>Pizza Mozzarella ($)</span><input type="number" id="pm" value="3000" oninput="savePrecios()"></div>
-<div class="pline"><span>Empanada Carne ($)</span><input type="number" id="pec" value="800" oninput="savePrecios()"></div>
-<div class="pline"><span>Empanada Queso ($)</span><input type="number" id="peq" value="800" oninput="savePrecios()"></div>
-<div class="pline"><span>Wrap Roast Beef ($)</span><input type="number" id="pwrb" value="4000" oninput="savePrecios()"></div>
-<div class="pline"><span>Wrap Pollo ($)</span><input type="number" id="pwp" value="4000" oninput="savePrecios()"></div>
-<div class="pline"><span>Wrap Bondiola ($)</span><input type="number" id="pwb" value="4000" oninput="savePrecios()"></div>
+<div class="ch toggle-h" onclick="toggleBox('precios-list',this)"><div class="ci" style="background:#FAECE7"><svg viewBox="0 0 16 16" fill="none" stroke="#993C1D" stroke-width="1.5"><path d="M8 2v12M2 8h12"/></svg></div><div><div class="ct">Precios al público</div><div class="cs">Para los pedidos de clientes</div></div><span class="arrow">▼</span></div>
+<div id="precios-list" style="display:none"></div>
 <p class="note">Los pedidos ya registrados conservan su precio original.</p>
 </div>
 
@@ -186,60 +184,26 @@ button,.nb,input,select{touch-action:manipulation}
 <div class="f"><label>Variedad</label><select id="s-var"></select></div>
 </div>
 <div class="r2">
-<div class="f"><label>Ubicacion</label><select id="s-loc"><option value="Manuel">Manuel</option><option value="Santiago">Santiago</option></select></div>
 <div class="f"><label>Cantidad</label><input type="number" id="sq" placeholder="0" min="0"></div>
-</div>
-<div class="r2">
 <div class="f"><label>Costo unitario ($)</label><input type="number" id="sc" placeholder="0"></div>
-<div class="f"><label>Mes</label><input type="month" id="sm"></div>
 </div>
+<div class="f" style="margin-bottom:10px"><label>Mes</label><input type="month" id="sm"></div>
 <button class="abtn" onclick="addStock()">+ Agregar al stock</button>
+<p class="note">Para deshacer una carga vieja: pestaña Movim. → "↺ Revertir".</p>
 </div>
 
-<div class="card">
-<div class="ch"><div class="ci" style="background:#EEEDFE"><svg viewBox="0 0 16 16" fill="none" stroke="#534AB7" stroke-width="1.5"><path d="M2 8h12M9 5l3 3-3 3M7 5L4 8l3 3"/></svg></div><div><div class="ct">Transferir stock</div><div class="cs">Entre Manuel y Santiago</div></div></div>
-<div class="r2">
-<div class="f"><label>Categoria</label><select id="t-cat" onchange="updTrVar()"><option value="pizza">Pizza</option><option value="empanada">Empanada</option><option value="wrap">Wrap</option></select></div>
-<div class="f"><label>Variedad</label><select id="t-var"></select></div>
-</div>
-<div class="r2">
-<div class="f"><label>Desde</label><select id="t-from"><option value="Manuel">Manuel</option><option value="Santiago">Santiago</option></select></div>
-<div class="f"><label>Hacia</label><select id="t-to"><option value="Santiago">Santiago</option><option value="Manuel">Manuel</option></select></div>
-</div>
-<div class="f" style="margin-bottom:10px"><label>Cantidad</label><input type="number" id="t-qty" placeholder="0" min="0"></div>
-<div class="warn" id="t-warn"></div>
-<button class="abtn purp" onclick="transferStock()">Transferir</button>
-<p class="note">Para deshacer una carga o transferencia vieja: pestaña Movim. → "↺ Revertir".</p>
-</div>
 </div>
 
 <!-- ======================= PEDIDOS ======================= -->
 <div id="sec-pedidos" class="sec">
 <div class="card">
-<div class="ch"><div class="ci" style="background:#FAECE7"><svg viewBox="0 0 16 16" fill="none" stroke="#993C1D" stroke-width="1.5"><path d="M8 2v12M2 8h12"/></svg></div><div><div class="ct">Nuevo pedido</div><div class="cs">Selecciona ubicacion para descontar stock</div></div></div>
+<div class="ch"><div class="ci" style="background:#FAECE7"><svg viewBox="0 0 16 16" fill="none" stroke="#993C1D" stroke-width="1.5"><path d="M8 2v12M2 8h12"/></svg></div><div><div class="ct">Nuevo pedido</div><div class="cs">Se descuenta del stock</div></div></div>
 <div class="r2">
 <div class="f"><label>Cliente</label><input type="text" id="pnom" placeholder="Nombre" list="clientes-dl"></div>
 <datalist id="clientes-dl"></datalist>
 <div class="f"><label>Fecha</label><input type="date" id="pfec"></div>
 </div>
-<div class="f" style="margin-bottom:10px"><label>Ubicacion (descuento de stock)</label><select id="p-loc"><option value="Manuel">Manuel</option><option value="Santiago">Santiago</option></select></div>
-<div class="subt">Pizzas</div>
-<div class="r3">
-<div class="f"><label id="lj">Jamon</label><input type="number" id="pqj" value="0" min="0" oninput="calcPed()"></div>
-<div class="f"><label id="lc">Cebolla</label><input type="number" id="pqc" value="0" min="0" oninput="calcPed()"></div>
-<div class="f"><label id="lm">Mozzarella</label><input type="number" id="pqm" value="0" min="0" oninput="calcPed()"></div>
-</div>
-<div class="subt">Empanadas</div>
-<div class="r2">
-<div class="f"><label id="lec">Carne</label><input type="number" id="pqec" value="0" min="0" oninput="calcPed()"></div>
-<div class="f"><label id="leq">Queso</label><input type="number" id="pqeq" value="0" min="0" oninput="calcPed()"></div>
-</div>
-<div class="subt">Wraps</div>
-<div class="r3">
-<div class="f"><label id="lwrb">Roast Beef</label><input type="number" id="pqwrb" value="0" min="0" oninput="calcPed()"></div>
-<div class="f"><label id="lwp">Pollo</label><input type="number" id="pqwp" value="0" min="0" oninput="calcPed()"></div>
-<div class="f"><label id="lwb">Bondiola</label><input type="number" id="pqwb" value="0" min="0" oninput="calcPed()"></div>
-</div>
+<div id="ped-items"></div>
 <label class="chk"><input type="checkbox" id="pcombo" checked onchange="calcPed()"> Aplicar combos de wraps</label>
 <div class="combo-info" id="pcombo-info"></div>
 <div class="warn" id="pwarn"></div>
@@ -258,6 +222,45 @@ button,.nb,input,select{touch-action:manipulation}
 </div>
 </div>
 
+<!-- ======================= DISTRIBUIDORES ======================= -->
+<div id="sec-distrib" class="sec">
+<div class="card" style="background:#1F3A5F;color:#fff">
+<div style="font-size:15px;font-weight:700">Venta a distribuidores</div>
+<div style="font-size:12px;opacity:.8;margin-top:3px">Precios mayoristas, aparte de los pedidos de clientes. Descuenta del mismo stock.</div>
+</div>
+<div class="card">
+<div class="ch toggle-h" onclick="toggleBox('precios-may-list',this)"><div class="ci" style="background:#E6EEF8"><svg viewBox="0 0 16 16" fill="none" stroke="#1F3A5F" stroke-width="1.5"><path d="M2 5l6-3 6 3v6l-6 3-6-3z"/><path d="M2 5l6 3 6-3M8 8v6"/></svg></div><div><div class="ct">Precios para distribuidores</div><div class="cs">Precio por unidad, más barato que al público</div></div><span class="arrow">▼</span></div>
+<div id="precios-may-list" style="display:none"></div>
+</div>
+<div class="card">
+<div class="ch"><div class="ci" style="background:#E6EEF8"><svg viewBox="0 0 16 16" fill="none" stroke="#1F3A5F" stroke-width="1.5"><path d="M8 2v12M2 8h12"/></svg></div><div><div class="ct">Nuevo pedido de distribuidor</div><div class="cs">Se descuenta del stock</div></div></div>
+<div class="r2">
+<div class="f"><label>Distribuidor</label><input type="text" id="dnom" placeholder="Nombre" list="distrib-dl"></div>
+<datalist id="distrib-dl"></datalist>
+<div class="f"><label>Fecha</label><input type="date" id="dfec"></div>
+</div>
+<div id="may-items"></div>
+<div class="warn" id="dwarn"></div>
+<div class="trow" style="background:#E6EEF8"><span class="tl" style="color:#1F3A5F">Total distribuidor</span><span class="ta" style="color:#1F3A5F" id="dtot">$0</span></div>
+<div class="lis" id="dahorro" style="text-align:right;margin:-6px 0 10px"></div>
+<button class="abtn navy" onclick="addMay()">+ Registrar pedido de distribuidor</button>
+</div>
+<div class="card">
+<div class="ch"><div class="ci" style="background:#FFF3E0"><svg viewBox="0 0 16 16" fill="none" stroke="#7A4F00" stroke-width="1.5"><circle cx="8" cy="6" r="3"/><path d="M2 14c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg></div><div><div class="ct">Resumen por distribuidor</div><div class="cs">Comprado (entregado) y lo que te deben</div></div></div>
+<div id="may-resumen"><div class="empty">Sin datos aun</div></div>
+</div>
+<div class="card">
+<div class="ch"><div class="ci" style="background:#E1F5EE"><svg viewBox="0 0 16 16" fill="none" stroke="#0F6E56" stroke-width="1.5"><path d="M2 4h12M2 8h12M2 12h8"/></svg></div><div><div class="ct">Pedidos de distribuidores</div><div class="cs">Todo se puede revertir</div></div></div>
+<div class="tbrow">
+<button class="tb on" id="df-todos" onclick="filtrarMay('todos','df-todos')">Todos</button>
+<button class="tb" id="df-pend" onclick="filtrarMay('pend','df-pend')">Pendientes</button>
+<button class="tb" id="df-done" onclick="filtrarMay('done','df-done')">Entregados</button>
+<button class="tb" id="df-sinpago" onclick="filtrarMay('sinpago','df-sinpago')">Sin cobrar</button>
+</div>
+<div id="maylist"><div class="empty">Sin pedidos aun</div></div>
+</div>
+</div>
+
 <!-- ======================= GANANCIAS ======================= -->
 <div id="sec-ganancias" class="sec">
 <div class="met">
@@ -267,6 +270,7 @@ button,.nb,input,select{touch-action:manipulation}
 <div class="gbox">
 <div class="gbox-title">Desglose</div>
 <div class="grow"><span style="color:#888">Ventas pedidos (entregados)</span><span id="gventas" style="font-weight:600">$0</span></div>
+<div class="grow"><span style="color:#888">Ventas distribuidores (entregados)</span><span id="gmay" style="font-weight:600">$0</span></div>
 <div class="grow"><span style="color:#888">Ingresos eventos (realizados)</span><span id="gcating" style="font-weight:600">$0</span></div>
 <div class="gsep"></div>
 <div class="grow"><span style="color:#888">Compra de stock</span><span id="gstock" style="font-weight:600">$0</span></div>
@@ -378,12 +382,11 @@ button,.nb,input,select{touch-action:manipulation}
 <!-- ======================= MOVIMIENTOS ======================= -->
 <div id="sec-movimientos" class="sec">
 <div class="card">
-<div class="ch"><div class="ci" style="background:#EEEDFE"><svg viewBox="0 0 16 16" fill="none" stroke="#534AB7" stroke-width="1.5"><path d="M2 8h12M9 5l3 3-3 3"/></svg></div><div><div class="ct">Movimientos de stock</div><div class="cs">Cargas, ventas y transferencias. Se pueden revertir.</div></div></div>
+<div class="ch"><div class="ci" style="background:#EEEDFE"><svg viewBox="0 0 16 16" fill="none" stroke="#534AB7" stroke-width="1.5"><path d="M2 8h12M9 5l3 3-3 3"/></svg></div><div><div class="ct">Movimientos de stock</div><div class="cs">Cargas y ventas. Se pueden revertir.</div></div></div>
 <div class="tbrow">
 <button class="tb on" id="mf-todos" onclick="filtrarMov('todos','mf-todos')">Todos</button>
 <button class="tb" id="mf-ing" onclick="filtrarMov('Ingreso','mf-ing')">Cargas</button>
 <button class="tb" id="mf-venta" onclick="filtrarMov('Venta','mf-venta')">Ventas</button>
-<button class="tb" id="mf-trans" onclick="filtrarMov('Transferencia','mf-trans')">Transferencias</button>
 </div>
 <div id="movlist"><div class="empty">Sin movimientos aun</div></div>
 </div>
@@ -401,6 +404,10 @@ Stock
 <button class="nb" id="btn-pedidos" onclick="show('pedidos','btn-pedidos')">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12l2 14H4L6 2z"/><circle cx="9" cy="20.5" r="1.5"/><circle cx="15" cy="20.5" r="1.5"/></svg>
 Pedidos
+</button>
+<button class="nb" id="btn-distrib" onclick="show('distrib','btn-distrib')">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M1 7h13v10H1zM14 10h4l4 4v3h-8z"/><circle cx="5.5" cy="18.5" r="1.8"/><circle cx="17.5" cy="18.5" r="1.8"/></svg>
+Distrib.
 </button>
 <button class="nb" id="btn-clientes" onclick="show('clientes','btn-clientes')">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>
@@ -422,7 +429,7 @@ Movim.
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, getDoc, onSnapshot, addDoc, query, orderBy, updateDoc, deleteDoc, serverTimestamp, writeBatch, increment } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, getDoc, onSnapshot, addDoc, query, orderBy, updateDoc, deleteDoc, serverTimestamp, writeBatch, increment, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyC0yrI1SUgWxIJ3ScuuCGDvggEiett_Iog",
@@ -446,17 +453,18 @@ catch(e) { db = getFirestore(app); }
 // ESTADO
 // ============================================================
 let stockData = {};
-let peds = [], cats = [], movimientos = [], clientes = [];
-let pfilt = 'todos', movFilt = 'todos';
-let precios = { pj: 3500, pc: 3200, pm: 3000, pec: 800, peq: 800, pwrb: 4000, pwp: 4000, pwb: 4000 };
+let peds = [], mays = [], cats = [], movimientos = [], clientes = [];
+let pfilt = 'todos', dfilt = 'todos', movFilt = 'todos';
+let precios = {};      // precios al publico
+let preciosMay = {};   // precios para distribuidores
 let combos = [];       // [{cant, precio}] combos de wraps (precio total del combo)
 let catOpts = [];      // menu de catering [{id, nombre, unidad, precio, costo}]
 let evItems = [], evGastos = [], evEditId = null;
 
-const LOCS = ['Manuel', 'Santiago'];
+const LOCS_VIEJAS = ['Manuel', 'Santiago']; // el stock antes estaba dividido; ahora es uno solo
 const PRODUCTOS = {
   pizza: { label: 'Pizza', vars: ['jamon','cebolla','mozzarella'], labels: { jamon:'Jamon', cebolla:'Cebolla', mozzarella:'Mozzarella' } },
-  empanada: { label: 'Empanada', vars: ['carne','queso'], labels: { carne:'Carne', queso:'Queso' } },
+  empanada: { label: 'Empanada', vars: ['carne','queso','bondiola','humita'], labels: { carne:'Carne', queso:'Queso', bondiola:'Bondiola', humita:'Humita' } },
   wrap: { label: 'Wrap', vars: ['roastbeef','pollo','bondiola'], labels: { roastbeef:'Roast Beef', pollo:'Pollo', bondiola:'Bondiola' } }
 };
 // Cada item del pedido: campo de cantidad (q), campo de precio (p), producto, texto corto y nombre para reportes
@@ -466,11 +474,14 @@ const ITEMS = [
   { q:'qm',   p:'pm',   cat:'pizza',    vari:'mozzarella', corto:'mozza',         tipo:'Pizza Mozzarella' },
   { q:'qec',  p:'pec',  cat:'empanada', vari:'carne',      corto:'emp.carne',     tipo:'Emp. Carne' },
   { q:'qeq',  p:'peq',  cat:'empanada', vari:'queso',      corto:'emp.queso',     tipo:'Emp. Queso' },
+  { q:'qeb',  p:'peb',  cat:'empanada', vari:'bondiola',   corto:'emp.bondiola',  tipo:'Emp. Bondiola' },
+  { q:'qeh',  p:'peh',  cat:'empanada', vari:'humita',     corto:'emp.humita',    tipo:'Emp. Humita' },
   { q:'qwrb', p:'pwrb', cat:'wrap',     vari:'roastbeef',  corto:'wrap r.beef',   tipo:'Wrap Roast Beef' },
   { q:'qwp',  p:'pwp',  cat:'wrap',     vari:'pollo',      corto:'wrap pollo',    tipo:'Wrap Pollo' },
   { q:'qwb',  p:'pwb',  cat:'wrap',     vari:'bondiola',   corto:'wrap bondiola', tipo:'Wrap Bondiola' }
 ];
-const PRECIO_DEF = { pj: 3500, pc: 3200, pm: 3000, pec: 800, peq: 800, pwrb: 4000, pwp: 4000, pwb: 4000 };
+const PRECIO_DEF = { pj: 3500, pc: 3200, pm: 3000, pec: 800, peq: 800, peb: 800, peh: 800, pwrb: 4000, pwp: 4000, pwb: 4000 };
+precios = { ...PRECIO_DEF };
 const UNIDADES = { persona: 'por persona', unidad: 'por unidad', fijo: 'precio fijo' };
 const ESTADOS = { presupuesto: 'Presupuesto', confirmado: 'Confirmado', realizado: 'Realizado', cancelado: 'Cancelado' };
 const CAT_DEFAULT = [
@@ -484,8 +495,14 @@ const CAT_DEFAULT = [
 // ============================================================
 // UTILIDADES
 // ============================================================
-function stockKey(cat, vari, loc) { return cat+'_'+vari+'_'+loc; }
-function getStock(cat, vari, loc) { return stockData[stockKey(cat,vari,loc)] || 0; }
+function stockKey(cat, vari) { return cat+'_'+vari; }
+// Stock unico. Si todavia quedan registros viejos por ubicacion (Manuel/Santiago),
+// se suman hasta que la migracion automatica los pase al stock unico.
+function getStock(cat, vari) {
+  let t = stockData[stockKey(cat,vari)] || 0;
+  for (const l of LOCS_VIEJAS) t += stockData[cat+'_'+vari+'_'+l] || 0;
+  return t;
+}
 function setSyncDot(ok) { document.getElementById('sync-dot').className = 'sync-dot '+(ok?'ok':'err'); }
 function fmt(n) { return '$'+Math.round(n||0).toLocaleString('es-AR'); }
 function slug(s) { return (s||'').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,'_'); }
@@ -535,14 +552,14 @@ function bg(promesa) {
 // Valida contra el stock que ya tiene la app (se actualiza en tiempo real).
 function chequearStock(cambios) {
   for (const c of cambios) {
-    const actual = getStock(c.cat, c.vari, c.loc);
-    if (actual + c.delta < 0) throw new Error('STOCK_INSUFICIENTE:'+prodLabel(c.cat,c.vari)+' en '+c.loc+' (hay '+actual+')');
+    const actual = getStock(c.cat, c.vari);
+    if (actual + c.delta < 0) throw new Error('STOCK_INSUFICIENTE:'+prodLabel(c.cat,c.vari)+' (hay '+actual+')');
   }
 }
 // Suma/resta stock dentro de un lote. increment() es atomico en el servidor:
 // si vos y Santiago cargan algo al mismo tiempo, no se pisan.
 function batchStock(b, cambios) {
-  for (const c of cambios) if (c.delta) b.set(doc(db,'stock',stockKey(c.cat,c.vari,c.loc)), { cat:c.cat, vari:c.vari, loc:c.loc, qty: increment(c.delta) }, { merge: true });
+  for (const c of cambios) if (c.delta) b.set(doc(db,'stock',stockKey(c.cat,c.vari)), { cat:c.cat, vari:c.vari, qty: increment(c.delta) }, { merge: true });
 }
 
 // ---------- Dibujado eficiente ----------
@@ -582,24 +599,86 @@ function renderStockDisplay() {
   for (const [cat, info] of Object.entries(PRODUCTOS)) {
     html += '<div class="stock-section"><div class="stock-section-title">'+info.label+'s</div><div class="stock-grid">';
     for (const vari of info.vars) {
-      html += '<div class="stock-card"><div class="stock-card-name">'+info.labels[vari]+'</div>';
-      for (const loc of LOCS) {
-        const v = getStock(cat, vari, loc);
-        html += '<div class="stock-loc"><span class="stock-loc-name">'+loc+'</span><span class="stock-loc-val'+(v<=3?' lo':'')+'">'+v+'</span></div>';
-      }
-      html += '</div>';
+      const v = getStock(cat, vari);
+      html += '<div class="stock-card"><div class="stock-card-name">'+info.labels[vari]+'</div><div class="stock-qty'+(v<=3?' lo':'')+'">'+v+'</div></div>';
     }
     html += '</div></div>';
   }
   document.getElementById('stock-display').innerHTML = '<div class="card">'+html+'</div>';
-  updHints();
 }
 
-function updHints() {
-  const loc = document.getElementById('p-loc').value;
+// Migracion unica: suma el stock viejo de Manuel + Santiago en el stock unico y
+// borra los registros por ubicacion. Se hace en una transaccion (todo o nada) y
+// guarda una copia de respaldo en config/stockAntesDeUnificar.
+let migrando = false;
+async function migrarStock() {
+  if (migrando) return;
+  const hayViejos = Object.keys(stockData).some(k => LOCS_VIEJAS.some(l => k.endsWith('_'+l)));
+  if (!hayViejos) return;
+  migrando = true;
+  try {
+    await runTransaction(db, async tx => {
+      const lecturas = [];
+      for (const [cat, info] of Object.entries(PRODUCTOS)) for (const vari of info.vars) {
+        const uRef = doc(db,'stock',stockKey(cat,vari));
+        const viejos = LOCS_VIEJAS.map(l => doc(db,'stock',cat+'_'+vari+'_'+l));
+        const uSnap = await tx.get(uRef);
+        const vSnaps = []; for (const r of viejos) vSnaps.push(await tx.get(r));
+        lecturas.push({ cat, vari, uRef, uSnap, viejos, vSnaps });
+      }
+      const bkRef = doc(db,'config','stockAntesDeUnificar');
+      const bk = await tx.get(bkRef);
+      const respaldo = {};
+      for (const L of lecturas) {
+        if (!L.vSnaps.some(v => v.exists())) continue;
+        const suma = L.vSnaps.reduce((a,v) => a + (v.exists() ? (v.data().qty||0) : 0), 0);
+        L.vSnaps.forEach((v,i) => { if (v.exists()) respaldo[L.cat+'_'+L.vari+'_'+LOCS_VIEJAS[i]] = v.data().qty||0; });
+        const actual = L.uSnap.exists() ? (L.uSnap.data().qty||0) : 0;
+        tx.set(L.uRef, { cat: L.cat, vari: L.vari, qty: actual + suma });
+        L.viejos.forEach((r,i) => { if (L.vSnaps[i].exists()) tx.delete(r); });
+      }
+      if (!bk.exists()) tx.set(bkRef, { ...respaldo, fecha: hoy() });
+    });
+    setSyncDot(true);
+  } catch(e) { console.error('Migracion de stock pendiente', e); }
+  migrando = false;
+}
+
+// Formularios de productos (pedidos y distribuidores) armados desde ITEMS
+function itemsForm(pref, fn) {
+  let html = '';
+  for (const [cat, info] of Object.entries(PRODUCTOS)) {
+    const its = ITEMS.filter(it => it.cat===cat);
+    html += '<div class="subt">'+info.label+'s</div><div class="'+(its.length===3?'r3':'r2')+'">';
+    html += its.map(it => '<div class="f"><label id="l-'+pref+it.q+'">'+info.labels[it.vari]+'</label><input type="number" id="'+pref+it.q+'" value="0" min="0" inputmode="numeric" oninput="'+fn+'()"></div>').join('');
+    html += '</div>';
+  }
+  return html;
+}
+document.getElementById('ped-items').innerHTML = itemsForm('p', 'calcPed');
+document.getElementById('may-items').innerHTML = itemsForm('d', 'calcMay');
+
+function preciosForm(pref, fn) {
+  return ITEMS.map(it => '<div class="pline"><span>'+it.tipo.replace('Emp.','Empanada')+' ($)</span><input type="number" id="'+pref+it.p+'" placeholder="0" oninput="'+fn+'()"></div>').join('');
+}
+document.getElementById('precios-list').innerHTML = preciosForm('', 'savePrecios');
+document.getElementById('precios-may-list').innerHTML = preciosForm('m', 'savePreciosMay') + '<p class="note">Lo que pongas acá se usa solo en la página de distribuidores. Los pedidos ya cargados conservan su precio.</p>';
+function cargarPreciosEnPantalla() {
   ITEMS.forEach(it => {
-    const el = document.getElementById('l'+it.q.slice(1));
-    if (el) el.textContent = PRODUCTOS[it.cat].labels[it.vari]+' ('+getStock(it.cat,it.vari,loc)+')';
+    document.getElementById(it.p).value = precios[it.p] || '';
+    document.getElementById('m'+it.p).value = preciosMay[it.p] || '';
+  });
+}
+window.toggleBox = function(id, h) {
+  const b = document.getElementById(id), abrir = b.style.display==='none';
+  b.style.display = abrir ? 'block' : 'none';
+  const a = h && h.querySelector('.arrow'); if (a) a.textContent = abrir ? '▲' : '▼';
+};
+
+function updHints() {
+  ITEMS.forEach(it => {
+    const txt = PRODUCTOS[it.cat].labels[it.vari]+' ('+getStock(it.cat,it.vari)+')';
+    for (const pref of ['p','d']) { const el = document.getElementById('l-'+pref+it.q); if (el) el.textContent = txt; }
   });
 }
 
@@ -607,55 +686,37 @@ window.updVarSelect = function() {
   const cat = document.getElementById('s-cat').value;
   document.getElementById('s-var').innerHTML = PRODUCTOS[cat].vars.map(v => '<option value="'+v+'">'+PRODUCTOS[cat].labels[v]+'</option>').join('');
 };
-window.updTrVar = function() {
-  const cat = document.getElementById('t-cat').value;
-  document.getElementById('t-var').innerHTML = PRODUCTOS[cat].vars.map(v => '<option value="'+v+'">'+PRODUCTOS[cat].labels[v]+'</option>').join('');
-};
-updVarSelect(); updTrVar();
+updVarSelect();
 
 window.savePrecios = function() {
   const n = {};
-  Object.keys(PRECIO_DEF).forEach(k => n[k] = num(document.getElementById(k).value));
+  ITEMS.forEach(it => n[it.p] = num(document.getElementById(it.p).value));
   precios = n;
   calcPed();
   setDoc(doc(db,'config','precios'), precios).catch(() => setSyncDot(false));
 };
+window.savePreciosMay = function() {
+  const n = {};
+  ITEMS.forEach(it => n[it.p] = num(document.getElementById('m'+it.p).value));
+  preciosMay = n;
+  calcMay();
+  setDoc(doc(db,'config','preciosDistribuidor'), preciosMay).catch(() => setSyncDot(false));
+};
 
 window.addStock = async function() {
   const cat = document.getElementById('s-cat').value, vari = document.getElementById('s-var').value;
-  const loc = document.getElementById('s-loc').value, qty = num(document.getElementById('sq').value);
+  const qty = num(document.getElementById('sq').value);
   const costo = num(document.getElementById('sc').value), mes = document.getElementById('sm').value;
   if (qty <= 0) return;
   const movRef = doc(collection(db,'movimientos'));
   try {
     const b = writeBatch(db);
-    batchStock(b, [{cat,vari,loc,delta:qty}]);
-    b.set(movRef, { fecha: hoy(), producto: prodLabel(cat,vari), cat, vari, cantidad: qty, ubicacion: loc, tipo: 'Ingreso', costo, mes, ts: serverTimestamp() });
+    batchStock(b, [{cat,vari,delta:qty}]);
+    b.set(movRef, { fecha: hoy(), producto: prodLabel(cat,vari), cat, vari, cantidad: qty, tipo: 'Ingreso', costo, mes, ts: serverTimestamp() });
     bg(b.commit());
     document.getElementById('sq').value = ''; document.getElementById('sc').value = '';
-    toast('+'+qty+' '+prodLabel(cat,vari)+' en '+loc, () => revertirMovData(movRef.id, { tipo:'Ingreso', cat, vari, cantidad: qty, ubicacion: loc }));
+    toast('+'+qty+' '+prodLabel(cat,vari), () => revertirMovData(movRef.id, { tipo:'Ingreso', cat, vari, cantidad: qty }));
   } catch(e) { errorMsg(e); }
-};
-
-window.transferStock = async function() {
-  const cat = document.getElementById('t-cat').value, vari = document.getElementById('t-var').value;
-  const from = document.getElementById('t-from').value, to = document.getElementById('t-to').value;
-  const qty = num(document.getElementById('t-qty').value);
-  const warn = document.getElementById('t-warn');
-  warn.style.display = 'none';
-  if (qty <= 0) { warn.style.display='block'; warn.textContent='Ingresa una cantidad valida.'; return; }
-  if (from===to) { warn.style.display='block'; warn.textContent='Elegi dos ubicaciones distintas.'; return; }
-  const movRef = doc(collection(db,'movimientos'));
-  try {
-    const cambios = [{cat,vari,loc:from,delta:-qty},{cat,vari,loc:to,delta:qty}];
-    chequearStock(cambios);
-    const b = writeBatch(db);
-    batchStock(b, cambios);
-    b.set(movRef, { fecha: hoy(), producto: prodLabel(cat,vari), cat, vari, from, to, cantidad: qty, ubicacion: from+' → '+to, tipo: 'Transferencia', ts: serverTimestamp() });
-    bg(b.commit());
-    document.getElementById('t-qty').value = '';
-    toast(qty+' '+prodLabel(cat,vari)+': '+from+' → '+to, () => revertirMovData(movRef.id, { tipo:'Transferencia', cat, vari, from, to, cantidad: qty }));
-  } catch(e) { errorMsg(e, warn); }
 };
 
 // ============================================================
@@ -725,9 +786,15 @@ function comboTexto(w) {
 // ============================================================
 // PEDIDOS
 // ============================================================
-function leerCantidades() {
+// Hay dos colecciones de pedidos con la misma logica:
+//   'pedidos'        -> clientes (precio al publico, combos de wraps)
+//   'distribuidores' -> distribuidores (precio mayorista)
+function listaDe(col) { return col==='distribuidores' ? mays : peds; }
+function buscarPed(id, col) { return listaDe(col).find(x => x.id===id); }
+
+function leerCantidades(pref) {
   const q = {};
-  ITEMS.forEach(it => q[it.q] = Math.max(0, num(document.getElementById('p'+it.q).value)));
+  ITEMS.forEach(it => q[it.q] = Math.max(0, num(document.getElementById(pref+it.q).value)));
   return q;
 }
 function calcularPedido(q, pr, aplicarCombo) {
@@ -736,82 +803,120 @@ function calcularPedido(q, pr, aplicarCombo) {
   const w = calcWraps(q, pr, aplicarCombo);
   return { tot: otros + w.tot, w };
 }
+function avisoStock(q) {
+  return ITEMS.filter(it => q[it.q] > getStock(it.cat,it.vari)).map(it => it.tipo+': '+q[it.q]+'/'+getStock(it.cat,it.vari));
+}
 
 window.calcPed = function() {
-  const loc = document.getElementById('p-loc').value;
-  const q = leerCantidades();
+  const q = leerCantidades('p');
   const { tot, w } = calcularPedido(q, precios, document.getElementById('pcombo').checked);
   document.getElementById('ptot').textContent = fmt(tot);
   const ci = document.getElementById('pcombo-info');
   if (w.ahorro > 0) { ci.style.display='block'; ci.textContent = '🎁 '+comboTexto(w)+' · ahorro '+fmt(w.ahorro); }
   else ci.style.display='none';
-  const faltan = ITEMS.filter(it => q[it.q] > getStock(it.cat,it.vari,loc)).map(it => it.tipo+': '+q[it.q]+'/'+getStock(it.cat,it.vari,loc));
-  const we = document.getElementById('pwarn');
-  if (faltan.length) { we.style.display='block'; we.textContent='Stock insuficiente en '+loc+': '+faltan.join(' / '); }
+  const faltan = avisoStock(q), we = document.getElementById('pwarn');
+  if (faltan.length) { we.style.display='block'; we.textContent='Stock insuficiente: '+faltan.join(' / '); }
   else we.style.display='none';
 };
 
-window.addPed = async function() {
-  const nom = document.getElementById('pnom').value.trim(), fec = document.getElementById('pfec').value, loc = document.getElementById('p-loc').value;
-  const q = leerCantidades();
+window.calcMay = function() {
+  const q = leerCantidades('d');
+  let tot = 0, publico = 0;
+  ITEMS.forEach(it => { tot += q[it.q]*(preciosMay[it.p]||0); publico += q[it.q]*(precios[it.p]||0); });
+  document.getElementById('dtot').textContent = fmt(tot);
+  document.getElementById('dahorro').textContent = tot && publico > tot ? 'Al público sería '+fmt(publico)+' (−'+Math.round((1-tot/publico)*100)+'%)' : '';
+  const sinPrecio = ITEMS.filter(it => q[it.q] > 0 && !(preciosMay[it.p] > 0)).map(it => it.tipo);
+  const faltan = avisoStock(q), we = document.getElementById('dwarn');
+  const msgs = [];
+  if (faltan.length) msgs.push('Stock insuficiente: '+faltan.join(' / '));
+  if (sinPrecio.length) msgs.push('Sin precio de distribuidor: '+sinPrecio.join(', ')+' (cargalo arriba)');
+  if (msgs.length) { we.style.display='block'; we.textContent = msgs.join(' · '); } else we.style.display='none';
+};
+
+// Guarda un pedido (de cliente o distribuidor): descuenta stock + pedido + movimiento, todo junto
+function guardarPedido(col, data, q, we, limpiar) {
   const cantTotal = ITEMS.reduce((a,it)=>a+q[it.q],0);
-  const we = document.getElementById('pwarn');
-  if (!nom) { we.style.display='block'; we.textContent='Poné el nombre del cliente.'; return; }
-  if (!cantTotal) { we.style.display='block'; we.textContent='El pedido está vacío.'; return; }
-  const aplicarCombo = document.getElementById('pcombo').checked;
-  const { tot, w } = calcularPedido(q, precios, aplicarCombo);
-  const data = { nom, fec, loc, ...q, tot, est: 'pend', pago: 'sin_pagar', wrapSub: w.sub, wrapTot: w.tot, comboTxt: comboTexto(w), ahorroCombo: w.ahorro, ts: serverTimestamp() };
-  ITEMS.forEach(it => data[it.p] = precios[it.p]||0);
-  const pedRef = doc(collection(db,'pedidos')), movRef = doc(collection(db,'movimientos'));
+  const pedRef = doc(collection(db,col)), movRef = doc(collection(db,'movimientos'));
   try {
-    const cambios = ITEMS.filter(it=>q[it.q]>0).map(it => ({ cat:it.cat, vari:it.vari, loc, delta: -q[it.q] }));
+    const cambios = ITEMS.filter(it=>q[it.q]>0).map(it => ({ cat:it.cat, vari:it.vari, delta: -q[it.q] }));
     chequearStock(cambios);
     const b = writeBatch(db);
     batchStock(b, cambios);
     b.set(pedRef, data);
-    b.set(movRef, { fecha: fec, producto: 'Pedido', cantidad: cantTotal, ubicacion: loc, tipo: 'Venta', cliente: nom, total: tot, pedidoId: pedRef.id, ts: serverTimestamp() });
+    b.set(movRef, { fecha: data.fec, producto: col==='distribuidores' ? 'Pedido distribuidor' : 'Pedido', cantidad: cantTotal, tipo: 'Venta', cliente: data.nom, total: data.tot, pedidoId: pedRef.id, coleccion: col, ts: serverTimestamp() });
     bg(b.commit());
+    limpiar();
+    toast((col==='distribuidores'?'Distribuidor ':'Pedido de ')+data.nom+' registrado ('+fmt(data.tot)+')', () => anularPedido(pedRef.id, true, col));
+  } catch(e) { errorMsg(e, we); }
+}
+
+window.addPed = function() {
+  const nom = document.getElementById('pnom').value.trim(), fec = document.getElementById('pfec').value;
+  const q = leerCantidades('p');
+  const we = document.getElementById('pwarn');
+  if (!nom) { we.style.display='block'; we.textContent='Poné el nombre del cliente.'; return; }
+  if (!ITEMS.some(it => q[it.q])) { we.style.display='block'; we.textContent='El pedido está vacío.'; return; }
+  const { tot, w } = calcularPedido(q, precios, document.getElementById('pcombo').checked);
+  const data = { nom, fec, ...q, tot, est: 'pend', pago: 'sin_pagar', wrapSub: w.sub, wrapTot: w.tot, comboTxt: comboTexto(w), ahorroCombo: w.ahorro, ts: serverTimestamp() };
+  ITEMS.forEach(it => data[it.p] = precios[it.p]||0);
+  guardarPedido('pedidos', data, q, we, () => {
     document.getElementById('pnom').value = '';
     ITEMS.forEach(it => document.getElementById('p'+it.q).value = 0);
     we.style.display = 'none'; calcPed();
-    toast('Pedido de '+nom+' registrado ('+fmt(tot)+')', () => anularPedido(pedRef.id, true));
-  } catch(e) { errorMsg(e, we); }
+  });
+};
+
+window.addMay = function() {
+  const nom = document.getElementById('dnom').value.trim(), fec = document.getElementById('dfec').value;
+  const q = leerCantidades('d');
+  const we = document.getElementById('dwarn');
+  if (!nom) { we.style.display='block'; we.textContent='Poné el nombre del distribuidor.'; return; }
+  if (!ITEMS.some(it => q[it.q])) { we.style.display='block'; we.textContent='El pedido está vacío.'; return; }
+  const sinPrecio = ITEMS.filter(it => q[it.q] > 0 && !(preciosMay[it.p] > 0));
+  if (sinPrecio.length && !confirm('Estos productos no tienen precio de distribuidor y van a $0:\n'+sinPrecio.map(it=>it.tipo).join(', ')+'\n¿Registrar igual?')) return;
+  let tot = 0;
+  ITEMS.forEach(it => tot += q[it.q]*(preciosMay[it.p]||0));
+  const data = { nom, fec, ...q, tot, est: 'pend', pago: 'sin_pagar', ts: serverTimestamp() };
+  ITEMS.forEach(it => data[it.p] = preciosMay[it.p]||0);
+  guardarPedido('distribuidores', data, q, we, () => {
+    document.getElementById('dnom').value = '';
+    ITEMS.forEach(it => document.getElementById('d'+it.q).value = 0);
+    we.style.display = 'none'; calcMay();
+  });
 };
 
 // Anula un pedido: devuelve el stock y lo borra (con su movimiento de venta).
-window.anularPedido = async function(id, sinConfirmar) {
-  const p = peds.find(x => x.id===id);
+window.anularPedido = async function(id, sinConfirmar, col='pedidos') {
+  const p = buscarPed(id, col);
   if (!p) { if (sinConfirmar) throw new Error('Pedido no encontrado'); return; }
-  if (!sinConfirmar && !confirm('¿Anular el pedido de '+p.nom+' ('+fmt(p.tot)+')?\nSe devuelve el stock a '+p.loc+'.')) return;
+  if (!sinConfirmar && !confirm('¿Anular el pedido de '+p.nom+' ('+fmt(p.tot)+')?\nSe devuelve el stock.')) return;
   const movs = movimientos.filter(m => m.pedidoId===id);
   try {
     const b = writeBatch(db);
-    batchStock(b, ITEMS.filter(it=>(p[it.q]||0)>0).map(it => ({ cat:it.cat, vari:it.vari, loc:p.loc, delta: p[it.q] })));
-    b.delete(doc(db,'pedidos',id));
+    batchStock(b, ITEMS.filter(it=>(p[it.q]||0)>0).map(it => ({ cat:it.cat, vari:it.vari, delta: p[it.q] })));
+    b.delete(doc(db,col,id));
     movs.forEach(m => b.delete(doc(db,'movimientos',m.id)));
     const envio = b.commit();
     if (sinConfirmar) return envio;
-    bg(envio); toast('Pedido de '+p.nom+' anulado, stock devuelto', () => restaurarPedido(p, movs));
+    bg(envio); toast('Pedido de '+p.nom+' anulado, stock devuelto', () => restaurarPedido(p, movs, col));
   } catch(e) { errorMsg(e); }
 };
 
-function restaurarPedido(p, movs) {
-  const cambios = ITEMS.filter(it=>(p[it.q]||0)>0).map(it => ({ cat:it.cat, vari:it.vari, loc:p.loc, delta: -p[it.q] }));
+function restaurarPedido(p, movs, col) {
+  const cambios = ITEMS.filter(it=>(p[it.q]||0)>0).map(it => ({ cat:it.cat, vari:it.vari, delta: -p[it.q] }));
   chequearStock(cambios);
   const b = writeBatch(db);
   batchStock(b, cambios);
-  b.set(doc(db,'pedidos',p.id), { ...sinId(p), ts: p.ts || serverTimestamp() });
+  b.set(doc(db,col,p.id), { ...sinId(p), ts: p.ts || serverTimestamp() });
   movs.forEach(m => b.set(doc(db,'movimientos',m.id), { ...sinId(m), ts: m.ts || serverTimestamp() }));
   return b.commit();
 }
 
-window.toggleEntrega = async function(id) {
-  const p = peds.find(x => x.id===id); if (!p) return;
+window.toggleEntrega = function(id, col='pedidos') {
+  const p = buscarPed(id, col); if (!p) return;
   const prev = p.est, nuevo = prev==='pend' ? 'done' : 'pend';
-  try {
-    bg(updateDoc(doc(db,'pedidos',id), { est: nuevo }));
-    toast(p.nom+': '+(nuevo==='done'?'entregado':'vuelve a pendiente'), () => updateDoc(doc(db,'pedidos',id), { est: prev }));
-  } catch(e) { errorMsg(e); }
+  bg(updateDoc(doc(db,col,id), { est: nuevo }));
+  toast(p.nom+': '+(nuevo==='done'?'entregado':'vuelve a pendiente'), () => updateDoc(doc(db,col,id), { est: prev }));
 };
 
 window.showPagoOpts = function(id) {
@@ -820,18 +925,19 @@ window.showPagoOpts = function(id) {
 };
 
 const PAGO_TXT = { efectivo: '💵 Efectivo', transferencia: '📲 Transferencia', sin_pagar: 'Sin pagar' };
-window.registrarPago = async function(id, forma) {
-  const p = peds.find(x => x.id===id); if (!p) return;
+window.registrarPago = function(id, forma, col='pedidos') {
+  const p = buscarPed(id, col); if (!p) return;
   const prev = p.pago || 'sin_pagar';
   if (prev === forma) { showPagoOpts(id); return; }
-  try {
-    bg(updateDoc(doc(db,'pedidos',id), { pago: forma }));
-    toast(p.nom+': '+PAGO_TXT[forma], () => updateDoc(doc(db,'pedidos',id), { pago: prev }));
-  } catch(e) { errorMsg(e); }
+  bg(updateDoc(doc(db,col,id), { pago: forma }));
+  toast(p.nom+': '+PAGO_TXT[forma], () => updateDoc(doc(db,col,id), { pago: prev }));
 };
 
 window.filtrar = function(f, btnId) {
   pfilt = f; pedLimite = PAG; document.querySelectorAll('#sec-pedidos .tb').forEach(b=>b.classList.remove('on')); document.getElementById(btnId).classList.add('on'); renderPeds();
+};
+window.filtrarMay = function(f, btnId) {
+  dfilt = f; mayLimite = PAG; document.querySelectorAll('#sec-distrib .tb').forEach(b=>b.classList.remove('on')); document.getElementById(btnId).classList.add('on'); renderMayList();
 };
 
 window.abrirWhatsapp = function(numero, text) {
@@ -839,10 +945,10 @@ window.abrirWhatsapp = function(numero, text) {
   window.open(waLink(numero, text), '_blank');
 };
 
-// WhatsApp desde un pedido: si el cliente tiene numero guardado abre el chat directo;
-// si no, lo pide y ofrece guardarlo.
-window.abrirWhatsappPedido = function(id) {
-  const p = peds.find(x => x.id===id); if (!p) return;
+// WhatsApp desde un pedido: si el nombre tiene numero guardado en Clientes abre el chat
+// directo; si no, lo pide y ofrece guardarlo.
+window.abrirWhatsappPedido = function(id, col='pedidos') {
+  const p = buscarPed(id, col); if (!p) return;
   const cliente = findClientePorNombre(p.nom);
   if (cliente && cliente.whatsapp) { abrirWhatsapp(cliente.whatsapp); return; }
   const n = prompt('No tenes el WhatsApp de "'+p.nom+'" guardado.\nIngresalo con codigo de pais y area, sin espacios ni "+" (ej: 5491122334455):');
@@ -861,46 +967,76 @@ function findClientePorNombre(nom) {
 
 // Se muestran de a PAG pedidos; el resto con "Ver mas" (el historial no se pierde).
 const PAG = 30;
-let pedLimite = PAG, movLimite = 50;
+let pedLimite = PAG, mayLimite = PAG, movLimite = 50;
 window.verMasPed = function() { pedLimite += PAG; renderPeds(); };
+window.verMasMay = function() { mayLimite += PAG; renderMayList(); };
 window.verMasMov = function() { movLimite += 50; renderMov(); };
 function botonVerMas(resto, fn) {
   return resto > 0 ? '<button class="sbtn" style="margin-top:10px" onclick="'+fn+'()">Ver más ('+resto+' restantes)</button>' : '';
 }
 
-function renderPeds() {
-  const filtrados = peds.filter(p => pfilt==='todos' || p.est===pfilt || (pfilt==='sinpago' && (!p.pago || p.pago==='sin_pagar')));
+function ordenarYFiltrar(lista, f) {
+  const filtrados = lista.filter(p => f==='todos' || p.est===f || (f==='sinpago' && (!p.pago || p.pago==='sin_pagar')));
   // pendientes siempre arriba, despues el resto (cada grupo del mas nuevo al mas viejo)
-  const todos = filtrados.filter(p => p.est==='pend').concat(filtrados.filter(p => p.est!=='pend'));
-  const el = document.getElementById('plist');
+  return filtrados.filter(p => p.est==='pend').concat(filtrados.filter(p => p.est!=='pend'));
+}
+
+function pedCard(p, col) {
+  const a = "('"+p.id+"','"+col+"')", a2 = (forma) => "('"+p.id+"','"+forma+"','"+col+"')";
+  const parts = ITEMS.filter(it => p[it.q]).map(it => p[it.q]+' '+it.corto).join(', ');
+  const combo = p.comboTxt ? '<div class="lis" style="color:#0F6E56">🎁 '+esc(p.comboTxt)+(p.ahorroCombo?' · ahorro '+fmt(p.ahorroCombo):'')+'</div>' : '';
+  const badge = p.est==='pend' ? '<span class="pl pam">Pendiente</span>' : '<span class="pl ptl">Entregado</span>';
+  const btnEntrega = p.est==='pend'
+    ? '<button class="delbtn" onclick="toggleEntrega'+a+'">✓ Entregar</button>'
+    : '<button class="gbtn" onclick="toggleEntrega'+a+'">↺ No entregado</button>';
+  const pago = p.pago || 'sin_pagar';
+  const pagoBadge = pago==='sin_pagar' ? '<span class="pl prd">Sin pagar</span>' : pago==='efectivo' ? '<span class="pl ptl">💵 Efectivo</span>' : '<span class="pl ppu">📲 Transferencia</span>';
+  const btnPago = pago==='sin_pagar'
+    ? '<button class="pbtn" onclick="showPagoOpts(\''+p.id+'\')">$ Pago</button>'
+    : '<button class="gbtn" onclick="showPagoOpts(\''+p.id+'\')">↺ Pago</button>';
+  const opt = (forma, estilo) => '<button onclick="registrarPago'+a2(forma)+'" style="flex:1;padding:9px;border-radius:8px;font-weight:600;cursor:pointer;font-size:12px;'+estilo+(pago===forma?';outline:2px solid #1a1a1a':'')+'">'+PAGO_TXT[forma]+'</button>';
+  const pagoOpts = '<div id="pago-opts-'+p.id+'" style="display:none;background:#f7f5f2;border-radius:10px;padding:10px;margin-bottom:8px"><div style="font-size:12px;color:#888;margin-bottom:8px;font-weight:500">Forma de pago:</div><div style="display:flex;gap:6px">'
+    + opt('efectivo','border:1.5px solid #34D399;background:#E1F5EE;color:#085041')
+    + opt('transferencia','border:1.5px solid #534AB7;background:#EEEDFE;color:#3C3489')
+    + opt('sin_pagar','border:1.5px solid #F2B8B5;background:#fff;color:#A32D2D')
+    + '</div></div>';
+  const btnWa = '<button class="wabtn" onclick="abrirWhatsappPedido'+a+'">📲</button>';
+  const btnAnular = '<button class="rbtn" onclick="anularPedido(\''+p.id+'\',false,\''+col+'\')">✕ Anular</button>';
+  return '<div class="pi '+p.est+(col==='distribuidores'?' may':'')+'"><div class="ptop"><div><div class="lim">'+esc(p.nom)+'</div><div class="lis">'+[fechaLinda(p.fec), p.loc].filter(Boolean).map(esc).join(' · ')+' · '+parts+'</div>'+combo+'</div>'+badge+'</div>'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">'+pagoBadge+'<span style="font-size:16px;font-weight:700">'+fmt(p.tot)+'</span></div>'
+    + pagoOpts
+    + '<div class="pbot">'+btnEntrega+btnPago+btnWa+btnAnular+'</div></div>';
+}
+
+function renderPeds() {
+  const todos = ordenarYFiltrar(peds, pfilt), el = document.getElementById('plist');
   if (!todos.length) { el.innerHTML='<div class="empty">Sin pedidos aca</div>'; return; }
   const lista = todos.slice(0, pedLimite);
-  el.innerHTML = lista.map(p => {
-    const parts = ITEMS.filter(it => p[it.q]).map(it => p[it.q]+' '+it.corto).join(', ');
-    const combo = p.comboTxt ? '<div class="lis" style="color:#0F6E56">🎁 '+esc(p.comboTxt)+(p.ahorroCombo?' · ahorro '+fmt(p.ahorroCombo):'')+'</div>' : '';
-    const badge = p.est==='pend' ? '<span class="pl pam">Pendiente</span>' : '<span class="pl ptl">Entregado</span>';
-    const btnEntrega = p.est==='pend'
-      ? '<button class="delbtn" onclick="toggleEntrega(\''+p.id+'\')">✓ Entregar</button>'
-      : '<button class="gbtn" onclick="toggleEntrega(\''+p.id+'\')">↺ No entregado</button>';
-    const pago = p.pago || 'sin_pagar';
-    const pagoBadge = pago==='sin_pagar' ? '<span class="pl prd">Sin pagar</span>' : pago==='efectivo' ? '<span class="pl ptl">💵 Efectivo</span>' : '<span class="pl ppu">📲 Transferencia</span>';
-    const btnPago = pago==='sin_pagar'
-      ? '<button class="pbtn" onclick="showPagoOpts(\''+p.id+'\')">$ Pago</button>'
-      : '<button class="gbtn" onclick="showPagoOpts(\''+p.id+'\')">↺ Pago</button>';
-    const opt = (forma, estilo) => '<button onclick="registrarPago(\''+p.id+'\',\''+forma+'\')" style="flex:1;padding:9px;border-radius:8px;font-weight:600;cursor:pointer;font-size:12px;'+estilo+(pago===forma?';outline:2px solid #1a1a1a':'')+'">'+PAGO_TXT[forma]+'</button>';
-    const pagoOpts = '<div id="pago-opts-'+p.id+'" style="display:none;background:#f7f5f2;border-radius:10px;padding:10px;margin-bottom:8px"><div style="font-size:12px;color:#888;margin-bottom:8px;font-weight:500">Forma de pago:</div><div style="display:flex;gap:6px">'
-      + opt('efectivo','border:1.5px solid #34D399;background:#E1F5EE;color:#085041')
-      + opt('transferencia','border:1.5px solid #534AB7;background:#EEEDFE;color:#3C3489')
-      + opt('sin_pagar','border:1.5px solid #F2B8B5;background:#fff;color:#A32D2D')
-      + '</div></div>';
-    const btnWa = '<button class="wabtn" onclick="abrirWhatsappPedido(\''+p.id+'\')">📲</button>';
-    const btnAnular = '<button class="rbtn" onclick="anularPedido(\''+p.id+'\')">✕ Anular</button>';
-    return '<div class="pi '+p.est+'"><div class="ptop"><div><div class="lim">'+esc(p.nom)+'</div><div class="lis">'+esc(fechaLinda(p.fec))+' · '+esc(p.loc)+' · '+parts+'</div>'+combo+'</div>'+badge+'</div>'
-      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">'+pagoBadge+'<span style="font-size:16px;font-weight:700">'+fmt(p.tot)+'</span></div>'
-      + pagoOpts
-      + '<div class="pbot">'+btnEntrega+btnPago+btnWa+btnAnular+'</div></div>';
-  }).join('') + botonVerMas(todos.length - lista.length, 'verMasPed');
+  el.innerHTML = lista.map(p => pedCard(p,'pedidos')).join('') + botonVerMas(todos.length - lista.length, 'verMasPed');
 }
+
+function renderMayList() {
+  const todos = ordenarYFiltrar(mays, dfilt), el = document.getElementById('maylist');
+  if (!todos.length) { el.innerHTML='<div class="empty">Sin pedidos aca</div>'; return; }
+  const lista = todos.slice(0, mayLimite);
+  el.innerHTML = lista.map(p => pedCard(p,'distribuidores')).join('') + botonVerMas(todos.length - lista.length, 'verMasMay');
+}
+function renderMayResumen() {
+  const g = {};
+  for (const p of mays) {
+    const k = slug(p.nom);
+    const r = g[k] || (g[k] = { nom: p.nom, n: 0, comprado: 0, debe: 0, pend: 0 });
+    r.n++;
+    if (p.est==='done') { r.comprado += p.tot||0; if (!p.pago || p.pago==='sin_pagar') r.debe += p.tot||0; }
+    else r.pend++;
+  }
+  const filas = Object.values(g).sort((a,b) => b.comprado-a.comprado);
+  document.getElementById('may-resumen').innerHTML = filas.length ? filas.map(r =>
+    '<div class="li"><div><div class="lim">'+esc(r.nom)+'</div><div class="lis">'+r.n+' pedido(s)'+(r.pend?' · '+r.pend+' pendiente(s)':'')+'</div></div>'
+    + '<div style="text-align:right"><div style="font-size:15px;font-weight:700">'+fmt(r.comprado)+'</div>'+(r.debe?'<div class="lis" style="color:#E24B4A;font-weight:600">Debe '+fmt(r.debe)+'</div>':'')+'</div></div>'
+  ).join('') : '<div class="empty">Sin datos aun</div>';
+}
+function renderMay() { renderMayList(); renderMayResumen(); }
 
 // ============================================================
 // GANANCIAS
@@ -909,30 +1045,37 @@ function eventoCuenta(c) { return !c.estado || c.estado==='realizado'; } // los 
 
 function renderGan() {
   const ent = peds.filter(p => p.est==='done');
+  const entMay = mays.filter(p => p.est==='done');
   const evs = cats.filter(eventoCuenta);
-  const ventas = ent.reduce((a,p)=>a+(p.tot||0),0);
+  const ventasPub = ent.reduce((a,p)=>a+(p.tot||0),0);
+  const ventasMay = entMay.reduce((a,p)=>a+(p.tot||0),0);
+  const ventas = ventasPub + ventasMay;
   const catIng = evs.reduce((a,c)=>a+(c.ing||0),0), catGas = evs.reduce((a,c)=>a+(c.gas||0),0);
   const stockGas = movimientos.filter(m=>m.tipo==='Ingreso').reduce((a,m)=>a+(m.costo||0)*(m.cantidad||0),0);
   const neta = ventas+catIng-stockGas-catGas;
   document.getElementById('gv').textContent = fmt(ventas+catIng);
   document.getElementById('gg').textContent = fmt(stockGas+catGas);
-  document.getElementById('gventas').textContent = fmt(ventas);
+  document.getElementById('gventas').textContent = fmt(ventasPub);
+  document.getElementById('gmay').textContent = fmt(ventasMay);
   document.getElementById('gcating').textContent = fmt(catIng);
   document.getElementById('gstock').textContent = fmt(stockGas);
   document.getElementById('gcater').textContent = fmt(catGas);
   document.getElementById('gn').textContent = fmt(neta);
   document.getElementById('gn').style.color = neta>=0 ? '#1D9E75' : '#E24B4A';
 
-  const efectivo = ent.filter(p=>p.pago==='efectivo').reduce((a,p)=>a+p.tot,0);
-  const transf = ent.filter(p=>p.pago==='transferencia').reduce((a,p)=>a+p.tot,0);
+  const todosEnt = ent.concat(entMay);
+  const efectivo = todosEnt.filter(p=>p.pago==='efectivo').reduce((a,p)=>a+p.tot,0);
+  const transf = todosEnt.filter(p=>p.pago==='transferencia').reduce((a,p)=>a+p.tot,0);
   const sinPagar = ent.filter(p=>!p.pago||p.pago==='sin_pagar').reduce((a,p)=>a+p.tot,0);
+  const sinPagarMay = entMay.filter(p=>!p.pago||p.pago==='sin_pagar').reduce((a,p)=>a+p.tot,0);
   const confirmados = cats.filter(c=>c.estado==='confirmado');
   const evPorCobrar = confirmados.reduce((a,c)=>a+(c.ing||0)-(c.sena||0),0);
   const ahorroCombos = peds.reduce((a,p)=>a+(p.ahorroCombo||0),0);
   document.getElementById('g-pagos').innerHTML =
     '<div class="grow"><span style="color:#888">💵 Efectivo</span><span style="font-weight:600">'+fmt(efectivo)+'</span></div>'
     + '<div class="grow"><span style="color:#888">📲 Transferencia</span><span style="font-weight:600">'+fmt(transf)+'</span></div>'
-    + '<div class="grow"><span style="color:#888">⏳ Entregado sin cobrar</span><span style="font-weight:600;color:#E24B4A">'+fmt(sinPagar)+'</span></div>'
+    + '<div class="grow"><span style="color:#888">⏳ Clientes: entregado sin cobrar</span><span style="font-weight:600;color:#E24B4A">'+fmt(sinPagar)+'</span></div>'
+    + '<div class="grow"><span style="color:#888">⏳ Distribuidores: entregado sin cobrar</span><span style="font-weight:600;color:#E24B4A">'+fmt(sinPagarMay)+'</span></div>'
     + '<div class="gsep"></div>'
     + '<div class="grow"><span style="color:#888">🎉 Eventos confirmados ('+confirmados.length+') · saldo a cobrar</span><span style="font-weight:600;color:#534AB7">'+fmt(evPorCobrar)+'</span></div>'
     + (ahorroCombos ? '<div class="grow"><span style="color:#888">🎁 Descuento dado en combos</span><span style="font-weight:600">'+fmt(ahorroCombos)+'</span></div>' : '');
@@ -949,6 +1092,7 @@ function renderGan() {
     const fw = (p.wrapSub && p.wrapTot!=null) ? p.wrapTot/p.wrapSub : 1;
     ITEMS.forEach(it => { if (p[it.q]) byType[it.tipo] = (byType[it.tipo]||0) + p[it.q]*(p[it.p]||0)*(it.cat==='wrap'?fw:1); });
   });
+  if (ventasMay) byType['Distribuidores'] = ventasMay;
   if (evs.length) byType['Eventos'] = catIng;
   const tt = Object.values(byType).reduce((a,v)=>a+v,0) || 1;
   const entries = Object.entries(byType).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
@@ -1223,13 +1367,8 @@ function resolverProd(m) {
 }
 function cambiosMov(m, signo) { // signo -1 = revertir, +1 = reaplicar
   const pr = resolverProd(m); if (!pr) return null;
-  if (m.tipo==='Ingreso') return [{ ...pr, loc: m.ubicacion, delta: signo*m.cantidad }];
-  if (m.tipo==='Transferencia') {
-    const from = m.from || (m.ubicacion||'').split(' → ')[0], to = m.to || (m.ubicacion||'').split(' → ')[1];
-    if (!from || !to) return null;
-    return [{ ...pr, loc: from, delta: -signo*m.cantidad }, { ...pr, loc: to, delta: signo*m.cantidad }];
-  }
-  return null;
+  if (m.tipo==='Ingreso') return [{ ...pr, delta: signo*m.cantidad }];
+  return null; // las transferencias viejas entre Manuel y Santiago ya no cambian el stock unico
 }
 function revertirMovData(id, m) {
   const cambios = cambiosMov(m, -1); if (!cambios) throw new Error('NO_REVERTIBLE');
@@ -1250,10 +1389,12 @@ function reaplicarMov(id, m) {
 window.revertirMov = async function(id) {
   const m = movimientos.find(x => x.id===id); if (!m) return;
   if (m.tipo==='Venta') {
-    if (m.pedidoId && peds.find(p=>p.id===m.pedidoId)) return anularPedido(m.pedidoId);
+    const col = m.coleccion || 'pedidos';
+    if (m.pedidoId && buscarPed(m.pedidoId, col)) return anularPedido(m.pedidoId, false, col);
     toast('Esta venta es de antes: anulá el pedido desde la pestaña Pedidos.'); return;
   }
-  const desc = m.tipo==='Ingreso' ? 'Se restan '+m.cantidad+' '+m.producto+' de '+m.ubicacion+(m.costo?' y se descuenta el costo de ganancias':'')+'.' : 'Se devuelven '+m.cantidad+' '+m.producto+' ('+m.ubicacion+' al revés).';
+  if (m.tipo!=='Ingreso') return;
+  const desc = 'Se restan '+m.cantidad+' '+m.producto+' del stock'+(m.costo?' y se descuenta el costo de ganancias':'')+'.';
   if (!confirm('¿Revertir este movimiento?\n'+desc)) return;
   try {
     bg(revertirMovData(id, m));
@@ -1269,9 +1410,9 @@ function renderMov() {
   const lista = todos.slice(0, movLimite);
   const el = document.getElementById('movlist');
   if (!lista.length) { el.innerHTML = '<div class="empty">Sin movimientos aun</div>'; return; }
-  const cmap = { Ingreso:'ptl', Venta:'prd', Transferencia:'ppu' };
+  const cmap = { Ingreso:'ptl', Venta:'prd', Transferencia:'pgr' };
   el.innerHTML = lista.map(m => {
-    const puede = m.tipo==='Ingreso' || m.tipo==='Transferencia' || (m.tipo==='Venta' && m.pedidoId);
+    const puede = m.tipo==='Ingreso' || (m.tipo==='Venta' && m.pedidoId);
     const extra = m.tipo==='Ingreso' && m.costo ? 'Costo '+fmt(m.costo)+' c/u' : m.tipo==='Venta' && m.total ? fmt(m.total) : '';
     return '<div class="mov-item"><div class="mov-top"><div><div class="mov-title">'+esc(m.producto)+' — '+m.cantidad+' u.</div><div class="mov-sub">'
       + [fechaLinda(m.fecha), m.ubicacion, m.cliente?'Cliente: '+m.cliente:'', extra].filter(Boolean).map(esc).join(' · ')+'</div></div>'
@@ -1326,7 +1467,7 @@ window.verHistCliente = function(id) {
   const c = clientes.find(x => x.id===id); if (!c) return;
   const ps = clienteStats(c.nombre).pedidos.slice(0,10);
   el.innerHTML = ps.length
-    ? ps.map(p=>'<div class="mov-item"><div class="mov-top"><div><div class="mov-title">'+esc(fechaLinda(p.fec))+' · '+esc(p.loc)+'</div><div class="mov-sub">'+(p.est==='done'?'Entregado':'Pendiente')+'</div></div><span class="pl '+(p.est==='done'?'ptl':'pam')+'">'+fmt(p.tot)+'</span></div></div>').join('')
+    ? ps.map(p=>'<div class="mov-item"><div class="mov-top"><div><div class="mov-title">'+esc(fechaLinda(p.fec))+'</div><div class="mov-sub">'+(p.est==='done'?'Entregado':'Pendiente')+'</div></div><span class="pl '+(p.est==='done'?'ptl':'pam')+'">'+fmt(p.tot)+'</span></div></div>').join('')
     : '<div class="empty" style="padding:1rem 0">Sin pedidos aun</div>';
 };
 function renderClientes() {
@@ -1347,12 +1488,18 @@ function renderClientes() {
 // ============================================================
 // SINCRONIZACION
 // ============================================================
-Object.assign(RENDER, { stock: () => { renderStockDisplay(); calcPed(); }, pedidos: renderPeds, clientes: renderClientes, ganancias: renderGan, catering: renderCats, movimientos: renderMov });
+Object.assign(RENDER, { stock: renderStockDisplay, pedidos: renderPeds, distrib: renderMay, clientes: renderClientes, ganancias: renderGan, catering: renderCats, movimientos: renderMov });
 const errSync = () => setSyncDot(false);
 onSnapshot(collection(db,'stock'), snap => {
   stockData = {}; snap.forEach(d => { stockData[d.id] = d.data().qty||0; });
   // los avisos de stock del formulario de pedidos se actualizan siempre (son baratos)
-  updHints(); calcPed(); marcar('stock'); setSyncDot(true);
+  updHints(); calcPed(); calcMay(); marcar('stock'); setSyncDot(true);
+  migrarStock();
+}, errSync);
+onSnapshot(query(collection(db,'distribuidores'),orderBy('ts','desc')), snap => {
+  mays = snap.docs.map(d=>({id:d.id,...d.data()}));
+  document.getElementById('distrib-dl').innerHTML = [...new Set(mays.map(p=>p.nom))].map(n=>'<option value="'+esc(n)+'">').join('');
+  marcar('distrib','ganancias'); setSyncDot(true);
 }, errSync);
 onSnapshot(query(collection(db,'pedidos'),orderBy('ts','desc')), snap => {
   peds = snap.docs.map(d=>({id:d.id,...d.data()})); indexarPedidos();
@@ -1371,10 +1518,11 @@ onSnapshot(collection(db,'clientes'), snap => {
   marcar('clientes'); setSyncDot(true);
 }, errSync);
 
-getDoc(doc(db,'config','precios')).then(d => {
-  if (d.exists()) { precios = { ...PRECIO_DEF, ...d.data() }; Object.keys(PRECIO_DEF).forEach(k => document.getElementById(k).value = precios[k]); }
-  calcPed();
-});
+Promise.all([getDoc(doc(db,'config','precios')), getDoc(doc(db,'config','preciosDistribuidor'))]).then(([d, dm]) => {
+  if (d.exists()) precios = { ...PRECIO_DEF, ...d.data() };
+  if (dm.exists()) preciosMay = dm.data();
+  cargarPreciosEnPantalla(); calcPed(); calcMay();
+}).catch(() => cargarPreciosEnPantalla());
 getDoc(doc(db,'config','combos')).then(d => { combos = d.exists() ? (d.data().wraps||[]) : []; renderCombos(); calcPed(); }).catch(() => renderCombos());
 getDoc(doc(db,'config','cateringOpciones')).then(d => {
   catOpts = d.exists() ? (d.data().items||[]) : CAT_DEFAULT.map(o=>({...o}));
@@ -1387,7 +1535,8 @@ getDoc(doc(db,'config','cateringOpciones')).then(d => {
 document.getElementById('pfec').value = hoy();
 document.getElementById('cfec').value = hoy();
 document.getElementById('sm').value = hoy().slice(0,7);
-document.getElementById('p-loc').addEventListener('change', () => { updHints(); calcPed(); });
+document.getElementById('dfec').value = hoy();
+cargarPreciosEnPantalla();
 renderCombos(); renderOpts(); renderOptSelect(); renderEvItems(); renderEvGastos(); calcPed();
 </script>
 </body>
